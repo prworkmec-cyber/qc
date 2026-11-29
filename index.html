@@ -603,11 +603,16 @@ async function addPhotos(files){
 }
 /* AI reads the caliper / tape in the photo and fills an EMPTY detected box (never overwrites what was typed) */
 let AIOFF = false;
+const AI_API = 'https://script.google.com/macros/s/AKfycbyVPC3VXQXhbW89bu8CsoX6TVLsGlfdFsb6hiDBAkdbwfJMY3l52yVDEpwOTBoTWqYB/exec';   // Stock Check server holds the Gemini key
 async function aiRead(pos, a, blob){
   if (AIOFF || !D || D.items[pos] !== a) return;
   const it = itemOf(pos), s = $('s_' + pos); if (s) s.textContent = '🤖 reading the photo…';
   let r = null;
-  try { r = await api('readMeasure', [PW, await b64(blob), 'image/jpeg', it.desc, it.nominal]); } catch (e) { if (/unknown/i.test(e.message)) AIOFF = true; }
+  try {
+    const res = await fetch(AI_API, { method: 'POST', body: JSON.stringify({ action: 'qcread', qcpw: PW, b64: await b64(blob), mime: 'image/jpeg', desc: it.desc, nominal: it.nominal }) });
+    r = await res.json();
+    if (r && r.error) { if (/unknown/i.test(r.error)) AIOFF = true; r = { value: '' }; }
+  } catch (e) { r = { value: '' }; }
   if (r && r.off) AIOFF = true;
   if (!D || D.items[pos] !== a || !$('d_' + pos)) return;
   if (r && r.value && !String(a.value || '').trim()) {
