@@ -509,7 +509,7 @@ function drwView(i){
 }
 $('drwCam').onchange = e => drwAdd(e.target.files);
 $('drwGal').onchange = e => drwAdd(e.target.files);
-function setV(pos, v){ D.items[pos].value = v; paintRes(pos); dirty(); }
+function setV(pos, v){ D.items[pos].value = v; D.items[pos].ai = false; paintRes(pos); dirty(); }
 function setOk(pos, v){ D.items[pos].value = D.items[pos].value === v ? '' : v; paintRes(pos); dirty(); }
 function itemOf(pos){ return T.items.find(i => i.pos === pos); }
 function num(v){ const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
@@ -524,7 +524,8 @@ function check(it, v){
 function paintRes(pos){
   const it = itemOf(pos), v = D.items[pos].value, r = check(it, v), d = $('d_' + pos);
   d.classList.toggle('ok', r === 'OK'); d.classList.toggle('ng', r === 'NG');
-  $('s_' + pos).textContent = r === 'NG' ? '✗ OUT OF TOLERANCE' : r === 'OK' && it.type === 'NUMBER' ? '✓ OK' : '';
+  $('s_' + pos).textContent = (r === 'NG' ? '✗ OUT OF TOLERANCE' : r === 'OK' && it.type === 'NUMBER' ? '✓ OK' : '') +
+    (D.items[pos].ai && String(v || '').trim() ? (r ? ' · ' : '') + '🤖 AI read – check' : '');
   if (it.type === 'OKNG') d.querySelectorAll('.okng button').forEach(b => b.classList.toggle('on', b.textContent === v));
   count();
 }
@@ -597,6 +598,25 @@ async function addPhotos(files){
     } catch (e) { toast('Could not read photo: ' + e.message); }
   } } finally { PROC--; }
   if (D && D.items[pos] === a) { drawPh(pos); count(); dirty(); pump(); }
+  const it = itemOf(pos), last = a.photos[a.photos.length - 1];
+  if (it && (it.type === 'NUMBER' || it.type === 'TEXT') && !String(a.value || '').trim() && last && last.b) aiRead(pos, a, last.b);
+}
+/* AI reads the caliper / tape in the photo and fills an EMPTY detected box (never overwrites what was typed) */
+let AIOFF = false;
+async function aiRead(pos, a, blob){
+  if (AIOFF || !D || D.items[pos] !== a) return;
+  const it = itemOf(pos), s = $('s_' + pos); if (s) s.textContent = '🤖 reading the photo…';
+  let r = null;
+  try { r = await api('readMeasure', [PW, await b64(blob), 'image/jpeg', it.desc, it.nominal]); } catch (e) { if (/unknown/i.test(e.message)) AIOFF = true; }
+  if (r && r.off) AIOFF = true;
+  if (!D || D.items[pos] !== a || !$('d_' + pos)) return;
+  if (r && r.value && !String(a.value || '').trim()) {
+    a.value = r.value; a.ai = true;
+    const inp = $('d_' + pos).querySelector('input'); if (inp) inp.value = r.value;
+    dirty();
+  }
+  paintRes(pos);
+  if (r && !r.value && !r.off && s && !String(a.value || '').trim()) s.textContent = '🤖 could not read it – type the value';
 }
 // resize to max 1600 px, stamp date/time bottom-right (like the camera stamp in the reports), JPEG
 const ORIG = new WeakMap();
