@@ -109,6 +109,18 @@
       <div><label>Date</label><input id="fDate" type="date" oninput="dirty()"></div>
     </div>
     <div class="card warn hidden" id="editB"></div>
+    <div class="card hidden" id="covC">
+      <div class="hint" style="margin:0 0 6px">FIRST PAGE OF THE PDF – type what you have (all optional)</div>
+      <label>Description of the document<input id="cTitle" maxlength="160" placeholder="e.g. Inspection File # Sample cage 155 x 6000" oninput="dirty()" style="width:100%"></label>
+      <label>Customer<input id="cCust" maxlength="100" oninput="dirty()" style="width:100%"></label>
+      <label>Customer reference<input id="cRef" maxlength="100" placeholder="e.g. PO, offer or sample no." oninput="dirty()" style="width:100%"></label>
+      <label>WORKMEC reference<input id="cWkm" maxlength="100" placeholder="empty = SAMPLE + sample name" oninput="dirty()" style="width:100%"></label>
+    </div>
+    <div class="card hidden" id="sdrC">
+      <div class="hint" style="margin:0 0 6px">DRAWING (optional) – each picture becomes a page after the first page</div>
+      <div class="ph" id="sdrP"></div>
+      <div class="btns"><button class="green" onclick="drwPick(true)">📷 Camera</button><button onclick="drwPick(false)">🖼 Gallery</button></div>
+    </div>
     <div class="card hidden" id="drwC"><div class="hint" style="margin:0 0 6px">DRAWING – tap to enlarge</div><img id="drwImg" alt="Drawing" style="display:block;width:100%;max-height:340px;object-fit:contain;cursor:zoom-in" onclick="show('drM')"></div>
     <div class="th"><div>POS.</div><div>DESCRIPTION</div><div>NOMINAL / DETECTED</div><div>PHOTO</div></div>
     <div id="rows"></div>
@@ -137,6 +149,8 @@
 <input id="camIn" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="galIn" type="file" accept="image/*" multiple class="hidden">
 <input id="vidIn" type="file" accept="video/*" class="hidden">
+<input id="drwCam" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="drwGal" type="file" accept="image/*" multiple class="hidden">
 
 <!-- photo source: camera or gallery -->
 <div class="modal" id="srcM" onclick="if(event.target===this)hide('srcM')"><div class="box" style="max-width:360px">
@@ -195,7 +209,7 @@
 
 <div class="modal" id="reM"><div class="box" style="max-width:460px">
   <h3 id="reH" style="margin:0 0 4px">Add row</h3>
-  <div class="hint">Saved in the template: every future report gets this change, and the Top/Bottom tab is updated.</div>
+  <div class="hint" id="reHint">Saved in the template: every future report gets this change, and the Top/Bottom tab is updated.</div>
   <label>Description<input id="reD" maxlength="120" placeholder="e.g. FULL LENGTH PICTURE"></label>
   <label>Type<select id="reT" onchange="reType()">
     <option value="NUMBER">Measurement (number with tolerance)</option><option value="OKNG">OK / NG</option>
@@ -278,6 +292,8 @@ async function renderHome(){
   $('tplList').innerHTML = TPLS.length ? TPLS.map((t,i) => '<button class="tpl" onclick="openTpl(' + i + ')">' + esc(t.name) +
     '<small>' + t.items.length + ' items' + (drafts.indexOf(t.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>').join('')
     : '<div class="card">No active inspections. Add one in the TEMPLATES tab of the WORKMEC QC sheet.</div>';
+  $('tplList').innerHTML += '<button class="tpl" onclick="openSample()">＋ Sample inspection (no order)' +
+    '<small>Type the first page, rows and photos yourself' + (drafts.indexOf(SAMPLE.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>';
   goHome(true);
 }
 function goHome(noReload){
@@ -288,14 +304,20 @@ function goHome(noReload){
 }
 
 /* ---------- form ---------- */
-async function openTpl(i){
-  T = TPLS[i];
+const SAMPLE = { id: 'SAMPLE', name: 'Sample inspection', refLabel: 'Sample', items: [], sample: true };   // one-off report, nothing comes from the sheet
+function openTpl(i){ return openT(TPLS[i]); }
+function openSample(){ return openT(SAMPLE); }
+function reopenT(t){ return openT(t.sample ? SAMPLE : TPLS.find(x => x.id === t.id) || t); }
+async function openT(t){
+  T = t.sample ? Object.assign({}, SAMPLE, { items: [] }) : t;
   const saved = await dbGet(T.id);
   D = { ref:'', date: isoToday(), notes:'', items:{} };
+  if (T.sample) Object.assign(D, { rows: [], cover: {}, drw: [], seq: 0 });
   if (saved) {
     const a = await confirmBox('Saved draft found', 'There is an unfinished ' + esc(T.name) + ' report' + (saved.ref ? ' for ' + esc(T.refLabel) + ' <b>' + esc(saved.ref) + '</b>' : '') + '.', [['Start new','grey','new'],['Continue draft','green','go']]);
     if (a === 'go') D = saved; else { await dbDel(T.id); if (saved.rid) api('discardReport', [PW, saved.rid]).catch(() => {}); }
   }
+  if (T.sample) { D.rows = D.rows || []; D.cover = D.cover || {}; D.drw = D.drw || []; T.items = D.rows; }
   renderForm();
 }
 function renderForm(){
@@ -306,9 +328,12 @@ function renderForm(){
   if (e) $('editB').innerHTML = '⚠ <b>' + esc(T.refLabel + ' ' + e.ref) + ' was already submitted</b> on ' + esc(e.at) + ' by ' + esc(e.by) + ' (Rev ' + e.rev + ').<br>' +
     'Its details are loaded below – change what is needed and press <b>Submit report</b> to update its PDF (Rev ' + (e.rev + 1) + ') and its column in the sheet.';
   $('home').classList.add('hidden'); $('form').classList.remove('hidden'); $('bar').classList.remove('hidden'); $('backB').classList.remove('hidden');
-  $('title').textContent = T.name; $('fTpl').textContent = T.name; $('refL').textContent = T.refLabel;
+  $('title').textContent = T.name; $('fTpl').textContent = T.name; $('refL').textContent = T.sample ? 'Sample name / no.' : T.refLabel;
+  $('covC').classList.toggle('hidden', !T.sample); $('sdrC').classList.toggle('hidden', !T.sample);
+  if (T.sample) { const c = D.cover; $('cTitle').value = c.title || ''; $('cCust').value = c.customer || ''; $('cRef').value = c.custRef || ''; $('cWkm').value = c.wkmRef || '';
+    D.drw = D.drw.map(ent); drawDrw(); }
   $('fRef').value = D.ref; $('fDate').value = D.date; $('fNotes').value = D.notes;
-  $('rows').innerHTML = T.items.map(rowHtml).join('');
+  $('rows').innerHTML = T.items.map(rowHtml).join('') + (T.sample && !T.items.length ? '<div class="card hint" style="text-align:center">No rows yet – tap <b>＋ Add row</b> below for each check (description, nominal, photos).</div>' : '');
   T.items.forEach(it => { drawPh(it.pos); paintRes(it.pos); });
   count(); window.scrollTo(0,0); loadDrawing(); pump(); thumbs();
 }
@@ -331,7 +356,8 @@ function rowHtml(it){
 /* ---------- add / edit / remove rows (permanent: changes the template for all future reports) ---------- */
 function reType(){ const ty = $('reT').value; $('reMM').style.display = ty === 'NUMBER' ? 'flex' : 'none'; if (ty === 'PHOTO' && $('reP').value === 'NONE') $('reP').value = 'OPTIONAL'; }
 function rowForm(title, it, onSave){
-  $('reH').textContent = title; $('reD').value = it ? it.desc : ''; $('reT').value = it ? it.type : 'PHOTO'; $('reN').value = it ? it.nominal : '';
+  $('reH').textContent = title; $('reD').value = it ? it.desc : ''; $('reT').value = it ? it.type : (T.sample ? 'TEXT' : 'PHOTO'); $('reN').value = it ? it.nominal : '';
+  $('reHint').textContent = T.sample ? 'Only for this sample report.' : 'Saved in the template: every future report gets this change, and the Top/Bottom tab is updated.';
   $('reMin').value = it ? it.min : ''; $('reMax').value = it ? it.max : ''; $('reP').value = it ? it.photo : 'OPTIONAL'; reType();
   $('reOL').style.display = it ? 'block' : 'none'; $('reO').max = T.items.length; $('reO').value = it ? it.no : '';
   $('reS').onclick = async () => {
@@ -347,9 +373,24 @@ async function rowsChanged(call, msg){
   try { const items = await api(call[0], call[1]); T.items = items; dirty(); hide('pgM'); const y = window.scrollY; renderForm(); window.scrollTo(0, y); return true; }
   catch (e) { hide('pgM'); toast(e.message); return false; }
 }
-function rowAdd(after){ rowForm('Add row' + (after ? ' below ' + (itemOf(after).no || after) : ''), null, f => rowsChanged(['saveItem', [PW, T.id, '', after, f]], 'Adding row…')); }
+function sRowSave(key, after, f){   // sample rows live in this report only (saved with the draft)
+  if (!key) {
+    D.seq = (D.seq || 0) + 1; const pos = 's' + D.seq;
+    const idx = after ? T.items.findIndex(i => i.pos === after) + 1 : T.items.length;
+    T.items.splice(idx, 0, { pos: pos, desc: f.desc, nominal: f.nominal, min: f.min, max: f.max, type: f.type, photo: f.photo });
+    D.items[pos] = { value: '', photos: [], video: null };
+  } else {
+    const it = itemOf(key); Object.assign(it, { desc: f.desc, nominal: f.nominal, min: f.min, max: f.max, type: f.type, photo: f.photo });
+    const from = T.items.indexOf(it), to = Math.min(Math.max((f.to || from + 1) - 1, 0), T.items.length - 1);
+    if (to !== from) { T.items.splice(from, 1); T.items.splice(to, 0, it); }
+  }
+  T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items;
+  dirty(); const y = window.scrollY; renderForm(); window.scrollTo(0, y);
+}
+function rowAdd(after){ if (T.sample) return rowForm('Add row' + (after ? ' below ' + (itemOf(after).no || after) : ''), null, f => sRowSave('', after, f)); rowForm('Add row' + (after ? ' below ' + (itemOf(after).no || after) : ''), null, f => rowsChanged(['saveItem', [PW, T.id, '', after, f]], 'Adding row…')); }
 function rowEdit(key){
   const it = itemOf(key);
+  if (T.sample) return rowForm('Edit row ' + (it.no || key), it, f => sRowSave(key, '', f));
   rowForm('Edit row ' + (it.no || key), it, async f => {
     const same = f.desc === it.desc && f.type === it.type && f.nominal === it.nominal && f.min === it.min && f.max === it.max && f.photo === it.photo;
     if (!same && !await rowsChanged(['saveItem', [PW, T.id, key, '', f]], 'Saving row…')) return;
@@ -358,6 +399,12 @@ function rowEdit(key){
 }
 async function rowDel(key){
   const it = itemOf(key);
+  if (T.sample) {
+    if (!await confirmBox('Remove row ' + esc(it.no || key) + '?', '<b>' + esc(it.desc) + '</b> and its photos are removed from this sample report.', [['Cancel','grey',0],['Remove','red',1]])) return;
+    const a = D.items[key]; if (a) { a.photos.forEach(gone); gone(a.video); delete D.items[key]; }
+    T.items.splice(T.items.indexOf(it), 1); T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items;
+    dirty(); const y = window.scrollY; renderForm(); window.scrollTo(0, y); return;
+  }
   if (!await confirmBox('Remove row ' + esc(it.no || key) + '?', '<b>' + esc(it.desc) + '</b> will be removed from this and all future ' + esc(T.name) + ' reports, and its row is deleted from the ' + esc(T.name) + ' tab. ' +
     'Values of earlier cages in that row stay in their PDFs and in the LOG.', [['Cancel','grey',0],['Remove','red',1]])) return;
   const a = D.items[key];
@@ -365,11 +412,35 @@ async function rowDel(key){
 }
 const DRW = {};
 function loadDrawing(){
-  const id = T.id; $('drwC').classList.add('hidden');
+  const id = T.id; $('drwC').classList.add('hidden'); if (T.sample) return;
   const showIt = d => { if (!T || T.id !== id || !d) return; $('drwImg').src = d; $('drBig').src = d; $('drwC').classList.remove('hidden'); };
   if (DRW[id] !== undefined) return showIt(DRW[id]);
   api('getDrawing', [PW, id]).then(r => { DRW[id] = r ? 'data:' + r.mime + ';base64,' + r.b64 : null; showIt(DRW[id]); }).catch(() => {});
 }
+function drawDrw(){
+  if (!T || !T.sample) return;
+  $('sdrP').innerHTML = D.drw.length ? D.drw.map((e, i) => '<div class="t" onclick="drwView(' + i + ')">' + (e.b ? '<img src="' + url(e.b) + '">' : '<em>saved<br>drawing</em>') +
+    '<span>' + (i + 1) + '</span>' + (e.id ? '<i class="up">✓</i>' : '<i>⏳</i>') + '</div>').join('') : '<div class="hint" style="margin:0">No drawing – that is fine, it is optional.</div>';
+}
+function drwPick(cam){ const i = $(cam ? 'drwCam' : 'drwGal'); i.value = ''; i.click(); }
+async function drwAdd(fl){
+  if (!fl || !fl.length || !D || !T.sample) return; const d = D;
+  PROC++;
+  try { for (const f of fl) { try { d.drw.push({ b: await shrink(f, 0, '', true), id: null }); } catch (e) { toast('Could not read picture: ' + e.message); } } } finally { PROC--; }
+  if (D === d) { drawDrw(); dirty(); pump(); }
+}
+function drwView(i){
+  const e = D.drw[i]; if (!e) return;
+  $('pvImg').src = e.b ? url(e.b) : ''; show('pvM');
+  if (!e.b && e.id && D.rid) api('getFile', [PW, D.rid, e.id, false]).then(r => { if (D && D.drw[i] === e) $('pvImg').src = 'data:' + r.mime + ';base64,' + r.b64; }).catch(() => {});
+  $('pvDel').onclick = () => { gone(D.drw.splice(i, 1)[0]); hide('pvM'); drawDrw(); dirty(); };
+  $('pvRe').onclick = () => { hide('pvM'); gone(D.drw.splice(i, 1)[0]); drawDrw(); dirty(); drwPick(true); };
+  $('pvRt').onclick = async () => { if (!e.b) return toast('Wait until the picture has loaded');
+    PROC++; let b; try { b = await shrink(e.b, 1, '', true); } finally { PROC--; }
+    const n = { b: b, id: null }; gone(e); D.drw[i] = n; $('pvImg').src = url(b); drawDrw(); dirty(); pump(); drwView(i); };
+}
+$('drwCam').onchange = e => drwAdd(e.target.files);
+$('drwGal').onchange = e => drwAdd(e.target.files);
 function setV(pos, v){ D.items[pos].value = v; paintRes(pos); dirty(); }
 function setOk(pos, v){ D.items[pos].value = D.items[pos].value === v ? '' : v; paintRes(pos); dirty(); }
 function itemOf(pos){ return T.items.find(i => i.pos === pos); }
@@ -569,12 +640,13 @@ let dt;
 function dirty(){
   if (!D) return;
   D.ref = $('fRef').value.trim(); D.date = $('fDate').value; D.notes = $('fNotes').value;
+  if (T.sample) D.cover = { title: $('cTitle').value.trim(), customer: $('cCust').value.trim(), custRef: $('cRef').value.trim(), wkmRef: $('cWkm').value.trim() };
   clearTimeout(dt); const id = T.id, snap = D; dt = setTimeout(() => dbPut(id, snap), 600);
 }
 async function clearForm(){
   if (await confirmBox('Clear this report?', 'All values, photos and the video on this screen will be removed.', [['Cancel','grey',0],['Clear','red',1]])) {
     if (D.rid) api('discardReport', [PW, D.rid]).catch(() => {});
-    await dbDel(T.id); const i = TPLS.indexOf(T); D = null; openTpl(i);
+    await dbDel(T.id); const t = T; D = null; reopenT(t);
   }
 }
 
@@ -592,6 +664,7 @@ function files(){   // every photo / video still on the form, in item order
     const vt = a.video && a.video.b ? a.video.b.type : '';
     if (a.video) L.push({ pos: it.pos, e: a.video, name: 'Pos ' + it.pos + ' - video.' + (/mp4/.test(vt) ? 'mp4' : /quicktime/.test(vt) ? 'mov' : 'webm') });
   });
+  if (T.sample) (D.drw || []).forEach((e, i) => L.push({ pos: '__drw', e: e, name: 'Drawing - ' + (i + 1) + '.jpg' }));
   return L;
 }
 let STARTING = null, PUMP = null, SUBMITTING = false, rt, rs;
@@ -664,6 +737,9 @@ async function openExisting(ref){
       items[p] = { value: a.value, photos: a.photos.map(id => ({ b: null, id: id, old: 1 })), video: a.video ? { b: null, id: a.video, old: 1 } : null }; });
     D = { ref: r.ref, fref: r.ref, rid: r.rid, date: dd.length === 3 ? dd[2] + '-' + dd[1] + '-' + dd[0] : isoToday(), notes: r.notes || '', items: items,
           edit: { ref: r.ref, at: r.at, by: r.by, rev: r.rev || 0 } };
+    if (t.sample) { D.rows = (r.rows || []).map(i => ({ pos: i.pos, no: i.no, desc: i.desc, nominal: i.nominal, min: i.min, max: i.max, type: i.type, photo: 'OPTIONAL' }));
+      D.cover = r.cover || {}; D.drw = (r.drawings || []).map(id => ({ b: null, id: id, old: 1 }));
+      D.seq = D.rows.reduce((m, i) => Math.max(m, parseInt(String(i.pos).slice(1), 10) || 0), 0); T.items = D.rows; }
     await dbPut(t.id, D); hide('pgM'); renderForm();
   } catch (e) { hide('pgM'); toast(e.message); }
 }
@@ -677,7 +753,7 @@ function thumbs(){
       const f = files().find(x => x.e.old && !x.e.b && !x.e.noth && !/video/.test(x.name)); if (!f) return;
       try { const r = await api('getFile', [PW, d.rid, f.e.id, true]); f.e.b = await (await fetch('data:' + r.mime + ';base64,' + r.b64)).blob(); }
       catch (e) { f.e.noth = 1; }
-      if (D === d) { drawPh(f.pos); dirty(); }
+      if (D === d) { if (f.pos === '__drw') drawDrw(); else drawPh(f.pos); dirty(); }
     }
   })().finally(() => { TH = null; });
 }
@@ -698,7 +774,7 @@ function pump(){
       const f = files().find(x => !x.e.id); if (!f) return;
       try { await upOne(f, d.rid); }
       catch (e) { clearTimeout(rt); rt = setTimeout(pump, 15000); return; }   // offline etc. – try again later
-      if (D === d) { drawPh(f.pos); count(); dirty(); }
+      if (D === d) { if (f.pos === '__drw') drawDrw(); else drawPh(f.pos); count(); dirty(); }
     }
   })().finally(() => { PUMP = null; });
   return PUMP;
@@ -711,7 +787,8 @@ async function submitR(){ if (SUBBUSY) return; SUBBUSY = true; const b = $('subB
   try { await submitR_(); } finally { SUBBUSY = false; b.disabled = false; b.textContent = t; } }
 async function submitR_(){
   dirty();
-  if (!D.ref) { $('fRef').focus(); return toast('Enter ' + T.refLabel); }
+  if (!D.ref) { $('fRef').focus(); return toast(T.sample ? 'Enter a sample name / no.' : 'Enter ' + T.refLabel); }
+  if (T.sample && !T.items.length) return toast('Add at least one row first');
   const nv = T.items.filter(it => it.type === 'VIDEO' && !D.items[it.pos].video);
   if (nv.length) { $('r_' + nv[0].pos).scrollIntoView({ block: 'center' });
     return confirmBox('Video missing', 'Record the video for <b>' + nv.map(i => esc(i.desc)).join(', ') + '</b> before submitting.<br>Without it there is no video link in the sheet or the PDF.', [['OK','pri',0]]); }
@@ -738,9 +815,9 @@ async function submitR_(){
   const stored = await tx('readonly', s => s.get(q.qid), 'outbox');
   if (!stored) await confirmBox('Keep the app open', 'This phone could not save the report to its storage, so it is being sent <b>only while the app stays open</b>.<br>Wait until 📤 Status shows it as submitted before closing the app.', [['OK','pri',0]]);
   await dbDel(T.id);
-  const i = TPLS.indexOf(T); D = null;
+  const t0 = T; D = null;
   toast('📤 ' + q.label + ' ' + q.d.ref + ' is being submitted in the background – start the next inspection', true);
-  await openTpl(i);
+  await reopenT(t0);
   sendQ();
 }
 
@@ -756,6 +833,7 @@ function qFiles(q){
     const vt = a.video && a.video.b ? a.video.b.type : '';
     if (a.video) L.push({ pos: p, e: a.video, name: 'Pos ' + p + ' - video.' + (/mp4/.test(vt) ? 'mp4' : /quicktime/.test(vt) ? 'mov' : 'webm') });
   });
+  (q.d.drw || []).forEach((e, i) => L.push({ pos: '__drw', e: e, name: 'Drawing - ' + (i + 1) + '.jpg' }));
   return L;
 }
 async function obRefresh(){
@@ -775,17 +853,33 @@ function obDraw(){
   $('obL').innerHTML = (OB.length ? OB.map(row).join('') : '<div class="hint">Nothing waiting – all reports are sent.</div>') +
     (DONE.length ? '<div class="hint" style="margin-top:12px"><b>Recently submitted</b></div>' : '') +
     DONE.slice().reverse().map(r => '<div class="obi">✓ <b>' + esc(r.name) + '</b>' + (r.tname ? ' – ' + esc(r.tname) : '') + (r.at ? ' · ' + esc(r.at) : '') + '<br><span style="color:' + (r.ng ? '#C62828' : '#2E7D32') + '">' + esc(r.result) + '</span>' +
-      '<div class="btns"><button class="green" onclick="window.open(\'' + esc(r.pdf) + '\',\'_blank\')">Open PDF</button></div></div>').join('');
+      '<div class="btns"><button class="green" onclick="window.open(\'' + esc(r.pdf) + '\',\'_blank\')">Open PDF</button>' +
+      (r.rid ? '<button onclick="pdfGet(\'' + esc(r.rid) + '\')">⬇ Save / Share PDF</button>' : '') + '</div></div>').join('');
+}
+// the PDF itself onto the phone: save it, or share it (WhatsApp, email …)
+const PDFC = {};
+async function pdfGet(rid){
+  let f = PDFC[rid];
+  if (!f) {
+    show('pgM'); pg('Getting the PDF…', 0.4);
+    try { const r = await api('getPdf', [PW, rid]); const b = await (await fetch('data:application/pdf;base64,' + r.b64)).blob(); f = PDFC[rid] = new File([b], r.name, { type: 'application/pdf' }); }
+    catch (e) { hide('pgM'); return toast(e.message); }
+    hide('pgM');
+  }
+  const canShare = navigator.canShare && navigator.canShare({ files: [f] });
+  const a = await confirmBox('PDF ready', esc(f.name) + ' (' + Math.max(1, Math.round(f.size / 1048576)) + ' MB)', [['Close','grey',0]].concat(canShare ? [['📤 Share','green','share']] : []).concat([['⬇ Save to phone','pri','save']]));
+  if (a === 'share') { try { await navigator.share({ files: [f], title: f.name }); } catch (e) { if (e.name !== 'AbortError') toast('Could not share – use Save to phone'); } }
+  else if (a === 'save') { const u = URL.createObjectURL(f), l = document.createElement('a'); l.href = u; l.download = f.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 }
 function obShow(){ obDraw(); show('obM'); }
 async function obRetry(id){ const q = OB.find(x => x.qid === id); if (!q) return; q.status = 'waiting'; q.err = ''; await obPut(q); obRefresh(); sendQ(); }
 // a report that cannot be sent goes back into the form so it can be fixed
 async function obBack(id){
   const q = OB.find(x => x.qid === id); if (!q) return;
-  const i = TPLS.findIndex(t => t.id === q.tpl); if (i < 0) return toast('Template not found');
+  const t = q.tpl === SAMPLE.id ? SAMPLE : TPLS.find(x => x.id === q.tpl); if (!t) return toast('Template not found');
   if (await dbGet(q.tpl) && !await confirmBox('Replace current form?', 'The ' + esc(q.tname) + ' form already has an unfinished report. It will be replaced.', [['Cancel','grey',0],['Replace','red',1]])) return;
   await dbPut(q.tpl, q.d); await obDel(q.qid); hide('obM'); obRefresh();
-  D = null; T = null; await openTpl(i);
+  D = null; T = null; await openT(t);
 }
 function sendQ(){
   if (SENDQ || !PW) return SENDQ;
@@ -802,10 +896,11 @@ function sendQ(){
         const out = {}, dd = q.d.date.split('-');
         q.pos.forEach(p => { const a = q.d.items[p]; out[p] = { value: a.value, photos: a.photos.map(e => e.id), video: a.video ? a.video.id : '' }; });
         const r = await retry(() => api('finishReport', [PW, q.d.rid, { ref: q.d.ref, date: dd[2] + '-' + dd[1] + '-' + dd[0], notes: q.d.notes, items: out,
-                                                                      edit: !!q.d.edit, oref: q.d.edit ? q.d.edit.ref : '' }]), 1);
+                                                                      edit: !!q.d.edit, oref: q.d.edit ? q.d.edit.ref : '',
+                                                                      rows: q.d.rows || null, cover: q.d.cover || null, drawings: (q.d.drw || []).map(e => e.id).filter(Boolean) }]), 1);
         await obDel(q.qid);
         DONE = DONE.filter(x => x.pdf !== r.pdf);   // same report sent again → one entry
-        DONE.push({ name: q.label + ' ' + q.d.ref, tname: q.tname, at: stampText(), result: (q.d.edit ? 'Updated (Rev ' + (q.d.edit.rev + 1) + ') – ' : '') + r.result, ng: r.ng, pdf: r.pdf });
+        DONE.push({ name: q.label + ' ' + q.d.ref, tname: q.tname, at: stampText(), result: (q.d.edit ? 'Updated (Rev ' + (q.d.edit.rev + 1) + ') – ' : '') + r.result, ng: r.ng, pdf: r.pdf, rid: q.d.rid });
         DONE = DONE.slice(-30); try { localStorage.setItem('qcDone', JSON.stringify(DONE)); } catch (e) {}
         toast('✓ ' + q.label + ' ' + q.d.ref + ' submitted – ' + r.result, !r.ng);
       } catch (e) {
