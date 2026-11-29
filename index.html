@@ -79,6 +79,36 @@
     .it .phc{grid-column:1 / span 2;border-top:1px solid var(--line)}
     .it .ds{border-right:none}
   }
+
+  /* ===== row cards (design A): dark title bar per row, nominal + detected side by side ===== */
+  body{background:#EEF1F6}
+  header{background:linear-gradient(90deg,#14284B,#1F4E78)}
+  .th{display:none!important}
+  #rows .it{display:block!important;border:none!important;border-radius:16px!important;margin:0 0 14px!important;background:#fff;box-shadow:0 2px 10px rgba(20,40,75,.12);overflow:hidden}
+  #rows .it>div{border:none!important;padding:0}
+  #rows .it.miss{box-shadow:0 2px 10px rgba(20,40,75,.12),inset 5px 0 0 var(--amber)}
+  .it .hd{display:flex!important;align-items:center;gap:10px;padding:10px 12px!important;background:linear-gradient(90deg,#14284B,#2A5C8F);color:#fff}
+  .it .hd .no{width:30px;height:30px;border-radius:50%;background:#FFB300;color:#14284B;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  .it .hd .tt{flex:1;font-weight:700;font-size:15.5px;line-height:1.25}
+  .it .hd .dn{font-size:18px}
+  .it .hd .ic{background:rgba(255,255,255,.15);width:36px;height:36px;border-radius:10px;padding:0;margin:0;font-size:15px;color:#fff;flex:none}
+  .it .bd{display:flex!important;gap:10px;padding:12px!important;align-items:stretch}
+  .it .bd .nom{flex:1;background:#F3F6FB;border-radius:12px;padding:8px 10px!important;display:flex;flex-direction:column;justify-content:center;font-weight:bold;font-size:17px;color:#14284B;border:none!important}
+  .it .lab{display:block;font-size:10px;letter-spacing:1px;color:#7A8599;font-weight:700;margin-bottom:2px}
+  .it .bd .nom small{display:block;font-size:11px;color:#7A8599;font-weight:normal}
+  .it .bd .det{flex:1.3;background:transparent!important;padding:0!important;display:flex;flex-direction:column;gap:4px;justify-content:center}
+  .it .bd .det input{width:100%;font-size:20px;font-weight:800;text-align:center;border:2px solid #D5DCE7;border-radius:12px;padding:9px;background:#fff}
+  .it .bd .det.ok input{border-color:var(--green);background:#F1F8F1} .it .bd .det.ng input{border-color:var(--red);background:#FDF1F1;color:var(--red)}
+  .it .bd .det .okng{display:flex;gap:8px} .it .bd .det .okng button{flex:1;margin:0;padding:11px;border-radius:12px;background:#E9EDF3;color:#14284B}
+  .it .bd .det .okng button.on.ok{background:var(--green);color:#fff} .it .bd .det .okng button.on.ng{background:var(--red);color:#fff}
+  .it .bd .det .nm2{font-size:13px;color:#7A8599;text-align:center}
+  .it .phc{padding:0 12px 12px!important}
+  .it .ph{gap:8px}
+  .it .ph .t{width:96px;height:72px;border-radius:10px}
+  .it .addb{width:72px;height:72px;border-radius:10px;border:2px dashed #AAB6C8;background:#FAFBFD;font-size:11px;gap:2px}
+  .it .addb b{font-size:22px} .it .addb small{display:none}
+  .it .addb.vid{width:auto;flex:1;min-width:160px;flex-direction:row;gap:8px;border:none;background:#14284B;color:#fff;font-size:15px}
+  #covC,#sdrC,.hdrf{border-radius:16px;box-shadow:0 2px 10px rgba(20,40,75,.08);border:none}
 </style>
 </head>
 <body>
@@ -354,16 +384,16 @@ function rowHtml(it){
   const p = esc(it.pos), v = D.items[it.pos].value;
   let det;
   if (it.type === 'OKNG') det = '<div class="okng"><button class="ok" onclick="setOk(\'' + p + '\',\'OK\')">OK</button><button class="ng" onclick="setOk(\'' + p + '\',\'NG\')">NG</button></div>';
-  else if (it.type === 'PHOTO') det = '<div class="hint" style="margin:0;text-align:center">Photo only – add photos →</div>';
-  else if (it.type === 'VIDEO') det = '<div class="hint" style="margin:0;text-align:center">Video only – record video →</div>';   // nothing to type
+  else if (it.type === 'PHOTO') det = '<div class="nm2">photos below</div>';
+  else if (it.type === 'VIDEO') det = '<div class="nm2">video below</div>';   // nothing to type
   else if (it.type === 'DATE') det = '<input type="date" value="' + esc(v) + '" oninput="setV(\'' + p + '\',this.value)">';
   else if (it.type === 'NUMBER') det = '<input inputmode="decimal" placeholder="type value" value="' + esc(v) + '" oninput="setV(\'' + p + '\',this.value)">';
   else det = '<input placeholder="' + (it.type === 'VIDEO' ? 'value (optional)' : 'type here') + '" value="' + esc(v) + '" oninput="setV(\'' + p + '\',this.value)">';
   const tol = it.type === 'NUMBER' && (it.min !== '' || it.max !== '') ? 'min ' + (it.min || '–') + ' · max ' + (it.max || '–') : '';
-  return '<div class="it" id="r_' + p + '"><div class="pos">' + esc(it.no || it.pos) +
-    '<div class="rb"><button title="Add a row below" onclick="rowAdd(\'' + p + '\')">＋</button><button title="Edit this row" onclick="rowEdit(\'' + p + '\')">✎</button><button class="x" title="Remove this row" onclick="rowDel(\'' + p + '\')">✕</button></div></div><div class="ds">' + esc(it.desc) + '</div>' +
-    '<div class="q"><div class="nom"><small>NOMINAL</small>' + esc(it.nominal || '–') + (tol ? '<small>' + tol + '</small>' : '') + '</div>' +
-    '<div class="det" id="d_' + p + '"><small>DETECTED</small>' + det + '<div class="res" id="s_' + p + '"></div></div></div>' +
+  return '<div class="it" id="r_' + p + '"><div class="hd"><span class="no">' + esc(it.no || it.pos) + '</span><span class="tt">' + esc(it.desc) + '</span><span class="dn" id="k_' + p + '"></span>' +
+    '<button class="ic" title="Edit this row" onclick="rowEdit(\'' + p + '\')">✎</button><button class="ic" title="Remove this row" onclick="rowDel(\'' + p + '\')">✕</button></div>' +
+    '<div class="bd"><div class="nom"><span class="lab">NOMINAL</span>' + esc(it.nominal || '–') + (tol ? '<small>' + tol + '</small>' : '') + '</div>' +
+    '<div class="det" id="d_' + p + '"><span class="lab">DETECTED</span>' + det + '<div class="res" id="s_' + p + '"></div></div></div>' +
     '<div class="phc"><div class="ph" id="p_' + p + '"></div></div></div>';
 }
 /* ---------- add / edit / remove rows (permanent: changes the template for all future reports) ---------- */
@@ -485,7 +515,8 @@ function missing(){
 function count(){
   if (!T) return;
   const m = missing(), ng = T.items.filter(it => check(it, D.items[it.pos].value) === 'NG').length;
-  T.items.forEach(it => { const r = $('r_' + it.pos); if (r) r.classList.toggle('miss', m.indexOf(it) >= 0); });
+  T.items.forEach(it => { const r = $('r_' + it.pos), a = D.items[it.pos], k = $('k_' + it.pos); if (r) r.classList.toggle('miss', m.indexOf(it) >= 0);
+    if (k) k.textContent = m.indexOf(it) < 0 && (String(a.value || '').trim() || a.photos.length || a.video) ? (check(it, a.value) === 'NG' ? '⛔' : '✅') : ''; });
   const all = files(), wait = all.filter(f => !f.e.id).length;
   $('cnt').innerHTML = (T.items.length - m.length) + ' / ' + T.items.length + ' done' + (ng ? ' · <b style="color:#C62828">' + ng + ' NG</b>' : '') +
     (all.length ? ' · ' + (wait ? '⏳ ' + wait + ' to upload' : '✓ ' + all.length + ' uploaded') : '');
@@ -498,8 +529,8 @@ function drawPh(pos){
   const bd = e => e.id ? '<i class="up">✓</i>' : '<i>⏳</i>';
   let h = a.photos.map((e, i) => '<div class="t" onclick="pv(\'' + p + '\',' + i + ')">' + (e.b ? '<img src="' + url(e.b) + '">' : '<em>loading…</em>') + '<span>' + (i+1) + '</span>' + bd(e) + '</div>').join('');
   if (it.type === 'VIDEO') h += a.video ? '<div class="t" onclick="vp(\'' + p + '\')">' + (a.video.b ? '<video src="' + url(a.video.b) + '#t=0.5" muted playsinline></video>' : '<em>🎥<br>saved video</em>') + '<span>▶ video</span>' + bd(a.video) + '</div>'
-                                       : '<div class="addb" onclick="vrOpen(\'' + p + '\')"><b>🎥</b>Record video</div>';
-  if (it.photo !== 'NONE') h += '<div class="addb" onclick="phSrc(\'' + p + '\')"><b>📷</b>Add photo<small>or drop here</small></div>';   // phone asks: Camera or Gallery; computer: drag & drop
+                                       : '<div class="addb vid" onclick="vrOpen(\'' + p + '\')"><b>🎥</b>Record video</div>';
+  if (it.photo !== 'NONE') h += '<div class="addb" onclick="phSrc(\'' + p + '\')"><b>📷</b>Photo<small>or drop here</small></div>';   // phone asks: Camera or Gallery; computer: drag & drop
   $('p_' + pos).innerHTML = h;
 }
 const URLS = new WeakMap();
