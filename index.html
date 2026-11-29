@@ -108,6 +108,10 @@
   .it .addb{width:72px;height:72px;border-radius:10px;border:2px dashed #AAB6C8;background:#FAFBFD;font-size:11px;gap:2px}
   .it .addb b{font-size:22px} .it .addb small{display:none}
   .it .addb.vid{width:auto;flex:1;min-width:160px;flex-direction:row;gap:8px;border:none;background:#14284B;color:#fff;font-size:15px}
+  .it .hd .mv{display:flex;flex-direction:column;gap:2px;flex:none}
+  .it .hd .mv button{background:rgba(255,255,255,.15);color:#fff;width:34px;height:17px;padding:0;margin:0;font-size:10px;border-radius:5px;line-height:1}
+  #rows .ins{display:flex;justify-content:center;margin:-6px 0 8px}
+  #rows .ins button{width:34px;height:26px;padding:0;margin:0;border-radius:13px;background:#fff;color:#14284B;border:2px solid #AAB6C8;font-size:16px;line-height:1}
   #covC,#sdrC,.hdrf{border-radius:16px;box-shadow:0 2px 10px rgba(20,40,75,.08);border:none}
 </style>
 </head>
@@ -376,7 +380,7 @@ function renderForm(){
   if (T.sample) { const c = D.cover; $('cTitle').value = c.title || ''; $('cCust').value = c.customer || ''; $('cRef').value = c.custRef || ''; $('cWkm').value = c.wkmRef || '';
     D.drw = D.drw.map(ent); drawDrw(); }
   $('fRef').value = D.ref; $('fDate').value = D.date; $('fNotes').value = D.notes;
-  $('rows').innerHTML = T.items.map(rowHtml).join('') + (T.sample && !T.items.length ? '<div class="card hint" style="text-align:center">No rows yet – tap <b>＋ Add row</b> below for each check (description, nominal, photos).</div>' : '');
+  $('rows').innerHTML = (T.items.length ? '<div class="ins"><button title="Add a row at the top" onclick="rowAdd(\'^\')">＋</button></div>' : '') + T.items.map(rowHtml).join('') + (T.sample && !T.items.length ? '<div class="card hint" style="text-align:center">No rows yet – tap <b>＋ Add row</b> below for each check (description, nominal, photos).</div>' : '');
   T.items.forEach(it => { drawPh(it.pos); paintRes(it.pos); });
   count(); window.scrollTo(0,0); loadDrawing(); pump(); thumbs();
 }
@@ -391,10 +395,12 @@ function rowHtml(it){
   else det = '<input placeholder="' + (it.type === 'VIDEO' ? 'value (optional)' : 'type here') + '" value="' + esc(v) + '" oninput="setV(\'' + p + '\',this.value)">';
   const tol = it.type === 'NUMBER' && (it.min !== '' || it.max !== '') ? 'min ' + (it.min || '–') + ' · max ' + (it.max || '–') : '';
   return '<div class="it" id="r_' + p + '"><div class="hd"><span class="no">' + esc(it.no || it.pos) + '</span><span class="tt">' + esc(it.desc) + '</span><span class="dn" id="k_' + p + '"></span>' +
+    '<span class="mv"><button title="Move up" onclick="rowMove(\'' + p + '\',-1)">▲</button><button title="Move down" onclick="rowMove(\'' + p + '\',1)">▼</button></span>' +
     '<button class="ic" title="Edit this row" onclick="rowEdit(\'' + p + '\')">✎</button><button class="ic" title="Remove this row" onclick="rowDel(\'' + p + '\')">✕</button></div>' +
     '<div class="bd"><div class="nom"><span class="lab">NOMINAL</span>' + esc(it.nominal || '–') + (tol ? '<small>' + tol + '</small>' : '') + '</div>' +
     '<div class="det" id="d_' + p + '"><span class="lab">DETECTED</span>' + det + '<div class="res" id="s_' + p + '"></div></div></div>' +
-    '<div class="phc"><div class="ph" id="p_' + p + '"></div></div></div>';
+    '<div class="phc"><div class="ph" id="p_' + p + '"></div></div></div>' +
+    '<div class="ins"><button title="Add a row here" onclick="rowAdd(\'' + p + '\')">＋</button></div>';
 }
 /* ---------- add / edit / remove rows (permanent: changes the template for all future reports) ---------- */
 function reType(){ const ty = $('reT').value; $('reMM').style.display = ty === 'NUMBER' ? 'flex' : 'none'; if (ty === 'PHOTO' && $('reP').value === 'NONE') $('reP').value = 'OPTIONAL'; }
@@ -419,7 +425,7 @@ async function rowsChanged(call, msg){
 function sRowSave(key, after, f){   // sample rows live in this report only (saved with the draft)
   if (!key) {
     D.seq = (D.seq || 0) + 1; const pos = 's' + D.seq;
-    const idx = after ? T.items.findIndex(i => i.pos === after) + 1 : T.items.length;
+    const idx = after === '^' ? 0 : after ? T.items.findIndex(i => i.pos === after) + 1 : T.items.length;
     T.items.splice(idx, 0, { pos: pos, desc: f.desc, nominal: f.nominal, min: f.min, max: f.max, type: f.type, photo: f.photo });
     D.items[pos] = { value: '', photos: [], video: null };
   } else {
@@ -430,7 +436,26 @@ function sRowSave(key, after, f){   // sample rows live in this report only (sav
   T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items;
   dirty(); const y = window.scrollY; renderForm(); window.scrollTo(0, y);
 }
-function rowAdd(after){ if (T.sample) return rowForm('Add row' + (after ? ' below ' + (itemOf(after).no || after) : ''), null, f => sRowSave('', after, f)); rowForm('Add row' + (after ? ' below ' + (itemOf(after).no || after) : ''), null, f => rowsChanged(['saveItem', [PW, T.id, '', after, f]], 'Adding row…')); }
+function rowAdd(after){
+  const ttl = after === '^' ? 'Add row at the top' : 'Add row' + (after ? ' below ' + (itemOf(after).no || after) : '');
+  if (T.sample) return rowForm(ttl, null, f => sRowSave('', after, f));
+  rowForm(ttl, null, async f => {   // template: saved for future reports too; a top row is added after row 1 and moved up
+    if (!await rowsChanged(['saveItem', [PW, T.id, '', after === '^' ? (T.items[0] ? T.items[0].pos : '') : after, f]], 'Adding row…')) return;
+    if (after === '^' && T.items.length > 1) { const nw = T.items[1]; if (nw) await rowsChanged(['moveItem', [PW, T.id, nw.pos, 1]], 'Moving row…'); }
+  });
+}
+// ▲ / ▼ on a row: samples move instantly; inspection templates move in the sheet too (all future reports)
+async function rowMove(key, dir){
+  const it = itemOf(key), from = T.items.indexOf(it), to = from + dir;
+  if (!it || to < 0 || to >= T.items.length) return;
+  if (T.sample) {
+    T.items.splice(from, 1); T.items.splice(to, 0, it); T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items; dirty();
+    const r = $('r_' + key), y0 = r ? r.getBoundingClientRect().top : 0; renderForm();
+    const r2 = $('r_' + key); if (r2) window.scrollBy(0, r2.getBoundingClientRect().top - y0);
+    return;
+  }
+  await rowsChanged(['moveItem', [PW, T.id, key, to + 1]], 'Moving row…');
+}
 function rowEdit(key){
   const it = itemOf(key);
   if (T.sample) return rowForm('Edit row ' + (it.no || key), it, f => sRowSave(key, '', f));
