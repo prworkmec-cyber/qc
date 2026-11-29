@@ -305,6 +305,19 @@ function goHome(noReload){
 
 /* ---------- form ---------- */
 const SAMPLE = { id: 'SAMPLE', name: 'Sample inspection', refLabel: 'Sample', items: [], sample: true };   // one-off report, nothing comes from the sheet
+// standard checks for a sample, taken from WORKMEC's own inspection files (2294, 26/191, BWF-USA, 2341, 2360).
+// Nominal is left for the operator; rows left completely empty are not printed in the PDF.
+const SAMPLE_STD = [
+  ['Total cage length (mm)', '', 'TEXT'], ['External diameter of cage (mm)', '', 'TEXT'], ['Number of parts (1 / 2 / 3)', '', 'TEXT'],
+  ['Number of longitudinal wires', '', 'TEXT'], ['Longitudinal wire diameter (mm)', '', 'TEXT'], ['Number of rings', '', 'TEXT'],
+  ['Ring wire diameter (mm)', '', 'TEXT'], ['Ring pitch – distance between rings (mm)', '', 'TEXT'], ['Top ring wire diameter (mm)', '', 'TEXT'],
+  ['Distance top to first ring (mm)', '', 'TEXT'], ['Distance last ring to bottom (mm)', '', 'TEXT'],
+  ['Collar external diameter (mm)', '', 'TEXT'], ['Collar internal diameter (mm)', '', 'TEXT'], ['Collar side wall height (mm)', '', 'TEXT'],
+  ['Venturi length (mm)', '', 'TEXT'], ['Venturi internal diameter (mm)', '', 'TEXT'],
+  ['Bottom cap diameter (mm)', '', 'TEXT'], ['Bottom cap height (mm)', '', 'TEXT'], ['Joints between parts', '', 'TEXT'],
+  ['Welding resistance', '50 Kg', 'VIDEO'], ['Linearity', 'Visual', 'OKNG'], ['Wires equally spaced on the rings', 'Visual', 'OKNG'],
+  ['Packaging integrity', 'Visual', 'OKNG']];
+function sampleStd(){ return SAMPLE_STD.map((x, i) => ({ pos: 's' + (i + 1), no: i + 1, desc: x[0], nominal: x[1], min: '', max: '', type: x[2], photo: 'OPTIONAL' })); }
 function openTpl(i){ return openT(TPLS[i]); }
 function openSample(){ return openT(SAMPLE); }
 function reopenT(t){ return openT(t.sample ? SAMPLE : TPLS.find(x => x.id === t.id) || t); }
@@ -312,7 +325,7 @@ async function openT(t){
   T = t.sample ? Object.assign({}, SAMPLE, { items: [] }) : t;
   const saved = await dbGet(T.id);
   D = { ref:'', date: isoToday(), notes:'', items:{} };
-  if (T.sample) Object.assign(D, { rows: [], cover: {}, drw: [], seq: 0 });
+  if (T.sample) { const st = sampleStd(); Object.assign(D, { rows: st, cover: {}, drw: [], seq: st.length }); }
   if (saved) {
     const a = await confirmBox('Saved draft found', 'There is an unfinished ' + esc(T.name) + ' report' + (saved.ref ? ' for ' + esc(T.refLabel) + ' <b>' + esc(saved.ref) + '</b>' : '') + '.', [['Start new','grey','new'],['Continue draft','green','go']]);
     if (a === 'go') D = saved; else { await dbDel(T.id); if (saved.rid) api('discardReport', [PW, saved.rid]).catch(() => {}); }
@@ -788,11 +801,17 @@ async function submitR(){ if (SUBBUSY) return; SUBBUSY = true; const b = $('subB
 async function submitR_(){
   dirty();
   if (!D.ref) { $('fRef').focus(); return toast(T.sample ? 'Enter a sample name / no.' : 'Enter ' + T.refLabel); }
-  if (T.sample && !T.items.length) return toast('Add at least one row first');
-  const nv = T.items.filter(it => it.type === 'VIDEO' && !D.items[it.pos].video);
+  if (T.sample) {   // standard rows that were not used are left out of the report
+    const used = it => { const a = D.items[it.pos]; return String(a.value || '').trim() || a.photos.length || a.video; };
+    const empty = T.items.filter(it => !used(it));
+    if (empty.length === T.items.length) return toast('Fill in at least one row first');
+    if (empty.length && !await confirmBox(empty.length + ' row(s) not used', 'These rows have no value, photo or video and will be left out of the PDF:<br><b>' + empty.map(i => esc(i.desc)).join(', ') + '</b>', [['Go back','grey',0],['Continue','green',1]])) return;
+    if (empty.length) { empty.forEach(it => { delete D.items[it.pos]; T.items.splice(T.items.indexOf(it), 1); }); T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items; dirty(); renderForm(); }
+  }
+  const nv = T.sample ? [] : T.items.filter(it => it.type === 'VIDEO' && !D.items[it.pos].video);
   if (nv.length) { $('r_' + nv[0].pos).scrollIntoView({ block: 'center' });
     return confirmBox('Video missing', 'Record the video for <b>' + nv.map(i => esc(i.desc)).join(', ') + '</b> before submitting.<br>Without it there is no video link in the sheet or the PDF.', [['OK','pri',0]]); }
-  const m = missing();
+  const m = T.sample ? [] : missing();
   if (m.length) {
     const go = await confirmBox(m.length + ' item(s) not complete', 'Not filled: <b>' + m.map(i => esc(i.pos)).join(', ') + '</b> (marked in orange).<br>Submit anyway?', [['Go back','grey',0],['Submit anyway','red',1]]);
     if (!go) return;
