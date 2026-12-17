@@ -196,13 +196,20 @@
 <input id="setCam" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="setGal" type="file" accept="image/*" class="hidden">
 
+<!-- order with several items: pick one (radio list from Order Status rows) -->
+<div class="modal" id="itM"><div class="box" style="max-width:560px">
+  <h3 style="margin:0 0 4px">Order <span id="itNo"></span> – choose the item</h3>
+  <div class="hint">Each line is one item of this order in Order Status.</div>
+  <div id="itL"></div>
+  <div class="btns"><button class="grey" onclick="hide('itM')">Cancel</button><button class="green" onclick="itOk()">OK</button></div>
+</div></div>
+
 <!-- first time an order is picked: set it up -->
 <div class="modal" id="suM"><div class="box" style="max-width:560px">
   <h3 style="margin:0 0 4px">Set up order <span id="suNo"></span></h3>
   <div class="hint" id="suInfo" style="white-space:pre-line"></div>
   <label class="hint" style="display:block;margin-top:8px">Customer<input id="suCust" maxlength="100" style="width:100%"></label>
-  <div class="hint" style="margin-top:10px">What is inspected?</div>
-  <div class="okng" id="suK" style="display:flex;gap:8px"><button onclick="suKind('CAGE')">Cages</button><button onclick="suKind('RING')">Rings</button></div>
+  <div class="hint" style="margin-top:10px" id="suKT"></div>
   <label class="hint" style="display:block;margin-top:8px">Each report is for one<input id="suRef" maxlength="30" value="Cage No." style="width:100%"></label>
   <div class="hint" style="margin-top:10px" id="suNH">How many parts does the cage have?</div>
   <div class="okng" id="suN" style="display:flex;gap:8px;flex-wrap:wrap"></div>
@@ -343,7 +350,7 @@ function logout(){ try { localStorage.removeItem('qcS'); } catch(e){} location.r
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 (function(){ let s = null; try { s = localStorage.getItem('qcS'); } catch(e){} if (s) { PW = s; doLogin(true); } })();
 
-let ORDERS = [], ORD = '';
+let ORDERS = [], ORD = '', ITEM = -1;
 function loadTpls(){
   return Promise.all([api('getTemplates', [PW]), api('getOrders', [PW]).catch(e => { toast('Orders: ' + e.message); return []; })])
     .then(([t, o]) => { TPLS = t; ORDERS = o; renderHome(); });
@@ -352,17 +359,43 @@ function tplBtn(t, drafts){
   const i = TPLS.findIndex(x => x.id === t.id);
   return '<button class="tpl" onclick="openTpl(' + i + ')">' + esc(t.name) + '<small>' + t.items.length + ' items' + (drafts.indexOf(t.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>';
 }
-function pickOrder(no){ ORD = no; try { localStorage.setItem('qcOrd', no); } catch(e){} renderHome(); }
+function pickOrder(no){
+  ORD = no; ITEM = -1; try { localStorage.setItem('qcOrd', no); localStorage.removeItem('qcItem'); } catch(e){}
+  const o = ORDERS.find(x => x.no === no);
+  if (o && o.items.length === 1) ITEM = 0;
+  renderHome();
+  if (o && o.items.length > 1) itOpen();
+}
+function itOpen(){
+  const o = ORDERS.find(x => x.no === ORD); if (!o) return;
+  $('itNo').textContent = o.no;
+  $('itL').innerHTML = o.items.map((it, k) => '<label class="card" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer">' +
+    '<input type="radio" name="itR" value="' + k + '"' + (k === ITEM ? ' checked' : '') + ' style="width:22px;height:22px;margin-top:2px;flex:none">' +
+    '<span><b>' + (it.kind === 'RING' ? '⭕ RING' : '🧺 CAGE') + '</b>' + (it.qty ? ' · ' + esc(it.qty) + ' pcs' : '') +
+    (it.parts.length ? ' · <span style="color:#2E7D32">ready</span>' : ' · <span style="color:#B26A00">not set up</span>') +
+    '<br>' + esc(it.desc.length > 220 ? it.desc.slice(0, 220) + '…' : it.desc) + '</span></label>').join('');
+  show('itM');
+}
+function itOk(){
+  const r = document.querySelector('input[name="itR"]:checked'); if (!r) return toast('Choose an item');
+  ITEM = +r.value; try { localStorage.setItem('qcItem', ORD + '|' + ITEM); } catch(e){}
+  hide('itM'); renderHome();
+}
 async function renderHome(){
   const drafts = await dbKeys();
   if (!ORD) { try { ORD = localStorage.getItem('qcOrd') || ''; } catch(e){} }
   if (ORD && !ORDERS.some(o => o.no === ORD)) ORD = '';
+  if (ORD && ITEM < 0) { let v = ''; try { v = localStorage.getItem('qcItem') || ''; } catch(e){} const m = v.split('|'); if (m[0] === ORD) ITEM = +m[1]; }
   $('ordSel').innerHTML = '<option value="">– choose the order –</option>' + ORDERS.map(o => '<option value="' + esc(o.no) + '"' + (o.no === ORD ? ' selected' : '') + '>' +
-    esc(o.no + ' · ' + o.customer + ' · ' + o.status + (o.parts.length ? '' : ' · not set up')) + '</option>').join('');
+    esc(o.no + ' · ' + o.customer + ' · ' + o.status + (o.items.length > 1 ? ' · ' + o.items.length + ' items' : '') + (o.parts.length ? '' : ' · not set up')) + '</option>').join('');
   const o = ORDERS.find(x => x.no === ORD);
-  $('ordInfo').textContent = o ? (o.desc.length > 260 ? o.desc.slice(0, 260) + '…' : o.desc) + (o.qty ? '\nQty: ' + o.qty : '') : '';
-  $('ordParts').innerHTML = !o ? '' : o.parts.length ? o.parts.map(p => tplBtn(TPLS.find(t => t.id === p.id) || p, drafts)).join('')
-    : '<div class="card" style="text-align:center"><div style="margin-bottom:10px">Order <b>' + esc(o.no) + '</b> is not set up for inspection yet.</div><button class="green" onclick="suOpen()">⚙ Set up this order</button></div>';
+  if (o && (ITEM >= o.items.length || (o.items.length === 1 && ITEM < 0))) ITEM = o.items.length === 1 ? 0 : -1;
+  const it = o && ITEM >= 0 ? o.items[ITEM] : null;
+  $('ordInfo').textContent = !o ? '' : it ? (it.kind === 'RING' ? 'RING' : 'CAGE') + (it.qty ? ' · Qty ' + it.qty : '') + '\n' + (it.desc.length > 260 ? it.desc.slice(0, 260) + '…' : it.desc)
+    : o.items.length + ' items in this order';
+  $('ordParts').innerHTML = !o ? '' : (o.items.length > 1 ? '<button class="grey" style="width:100%;margin-bottom:10px" onclick="itOpen()">' + (it ? '↺ Change item (' + (ITEM + 1) + ' of ' + o.items.length + ')' : '☰ Choose the item') + '</button>' : '') +
+    (!it ? '' : it.parts.length ? it.parts.map(p => tplBtn(TPLS.find(t => t.id === p.id) || Object.assign({ items: [] }, p), drafts)).join('')
+    : '<div class="card" style="text-align:center"><div style="margin-bottom:10px">This item is not set up for inspection yet.</div><button class="green" onclick="suOpen()">⚙ Set up ' + (it.kind === 'RING' ? 'ring' : 'cage') + ' inspection</button></div>');
   const open = {}; ORDERS.forEach(x => open[x.no] = 1);
   const other = TPLS.filter(t => !t.order);
   $('othH').classList.toggle('hidden', !other.length);
@@ -570,22 +603,24 @@ const PART_NAMES = { 1: ['Cage'], 2: ['Top Part', 'Bottom Part'], 3: ['Top Part'
 let SU = null;
 function suOpen(){
   const o = ORDERS.find(x => x.no === ORD); if (!o) return;
-  SU = { no: o.no, parts: [], lines: o.lines || [], kind: '' };
-  $('suNo').textContent = o.no; $('suInfo').textContent = o.status + (o.qty ? ' · Qty ' + o.qty : '') + '\n' + (o.desc.length > 300 ? o.desc.slice(0, 300) + '…' : o.desc);
+  const it = o.items[ITEM]; if (!it) return itOpen();
+  SU = { no: o.no, parts: [], item: it, multi: o.items.length > 1, k: ITEM, kind: '' };
+  $('suNo').textContent = o.no + (SU.multi ? ' – item ' + (ITEM + 1) : ''); $('suInfo').textContent = o.status + (it.qty ? ' · Qty ' + it.qty : '') + '\n' + (it.desc.length > 300 ? it.desc.slice(0, 300) + '…' : it.desc);
   $('suCust').value = o.customer; $('suRef').value = 'Cage No.'; $('suP').innerHTML = '';
-  $('suGo').disabled = true; suKind(o.kind === 'RING' ? 'RING' : 'CAGE');
+  $('suGo').disabled = true; suKind(it.kind === 'RING' ? 'RING' : 'CAGE');
   show('suM');
 }
 // cages: 1–3 parts (top / middle / bottom); rings: one report type per ring size (1–6), rows from the ring inspection file
+// type comes from Order Status column O of the item: RING → ring inspection (one report type), CAGE → 1–3 parts
 function suKind(k){
   SU.kind = k; SU.parts = [];
-  [...$('suK').children].forEach((b, i) => { const on = (i === 1) === (k === 'RING'); b.classList.toggle('on', on); b.classList.toggle('ok', on); });
+  $('suKT').innerHTML = 'Inspection type (Order Status column O): <b>' + (k === 'RING' ? '⭕ RING' : '🧺 CAGE') + '</b>';
   $('suRef').value = k === 'RING' ? 'Lot No.' : 'Cage No.';
-  $('suNH').textContent = k === 'RING' ? 'How many ring sizes are in this order?' : 'How many parts does the cage have?';
-  const n = k === 'RING' ? 6 : 3;
-  $('suN').innerHTML = Array.from({ length: n }, (_, i) => '<button style="min-width:48px" onclick="suParts(' + (i + 1) + ')">' + (i + 1) + '</button>').join('');
+  $('suNH').classList.toggle('hidden', k === 'RING'); $('suN').classList.toggle('hidden', k === 'RING');
+  $('suNH').textContent = 'How many parts does the cage have?';
+  $('suN').innerHTML = [1, 2, 3].map(n => '<button style="min-width:48px" onclick="suParts(' + n + ')">' + n + '</button>').join('');
   $('suP').innerHTML = ''; $('suGo').disabled = true;
-  if (k === 'RING') suParts(Math.min(Math.max(SU.lines.length, 1), 6));
+  if (k === 'RING') suParts(1);
 }
 function ringName(t, i){   // "NORMAL STEEL RING 4MM THICKNESS INTERNAL DIA 167MM" → "Ring Ø167 – 4 mm"
   const w = String(t).match(/(\d+(?:[.,]\d+)?)\s*MM\s*THICK/i), d = String(t).match(/DIA\.?\s*(\d+(?:[.,]\d+)?)/i);
@@ -594,8 +629,8 @@ function ringName(t, i){   // "NORMAL STEEL RING 4MM THICKNESS INTERNAL DIA 167M
 function suParts(n){
   const old = SU.parts, ring = SU.kind === 'RING';
   SU.parts = Array.from({ length: n }, (_, i) => old[i] && old.length === n ? old[i]
-    : ring ? { name: ringName(SU.lines[i] || '', i), ref: (SU.lines[i] || '').replace(/\s+/g, ' ').trim(), start: 'RING', drw: null }
-    : { name: PART_NAMES[n][i], start: 'STD', drw: null });
+    : ring ? { name: ringName(SU.item.desc, SU.k), ref: SU.item.desc, start: 'RING', drw: null }
+    : { name: (SU.multi ? 'Item ' + (SU.k + 1) + ' – ' : '') + PART_NAMES[n][i], start: 'STD', drw: null });
   [...$('suN').children].forEach((b, i) => { b.classList.toggle('on', i === n - 1); b.classList.toggle('ok', i === n - 1); });
   $('suGo').disabled = false; suDraw();
 }
@@ -605,7 +640,7 @@ function suDraw(){
     '<option value="BLANK">Empty (add rows in the inspection)</option>' +
     TPLS.map(t => '<option value="' + esc(t.id) + '">Copy rows of: ' + esc(t.name) + '</option>').join('');
   $('suP').innerHTML = SU.parts.map((p, i) => '<div class="card" style="margin-top:10px">' +
-    '<label class="hint" style="display:block">' + (ring ? 'Ring size ' : 'Part ') + (i + 1) + ' name<input value="' + esc(p.name) + '" maxlength="40" style="width:100%" oninput="SU.parts[' + i + '].name=this.value"></label>' +
+    '<label class="hint" style="display:block">' + (ring ? 'Report name' : 'Part ' + (i + 1) + ' name') + '<input value="' + esc(p.name) + '" maxlength="40" style="width:100%" oninput="SU.parts[' + i + '].name=this.value"></label>' +
     (ring ? '<label class="hint" style="display:block;margin-top:6px">Ring description (WORKMEC reference on the PDF)<input value="' + esc(p.ref || '') + '" maxlength="160" style="width:100%" oninput="SU.parts[' + i + '].ref=this.value"></label>' : '') +
     '<label class="hint" style="display:block;margin-top:6px">Starting rows<select style="width:100%" onchange="SU.parts[' + i + '].start=this.value">' + opts.replace('value="' + esc(p.start) + '"', 'value="' + esc(p.start) + '" selected') + '</select></label>' +
     '<div class="hint" style="margin-top:6px">' + (ring ? 'Customer PO / drawing picture' : 'Drawing') + ' (optional – Haroon can add it later)</div>' +
@@ -615,7 +650,7 @@ function suDraw(){
     (p.drw ? '<button class="grey" onclick="SU.parts[' + i + '].drw=null;suDraw()">Remove</button>' : '') + '</div></div>').join('');
 }
 async function suCreate(){
-  if (!SU || !SU.parts.length) return toast(SU && SU.kind === 'RING' ? 'Choose the number of ring sizes' : 'Choose 1, 2 or 3 parts');
+  if (!SU || !SU.parts.length) return toast('Choose 1, 2 or 3 parts');
   const names = SU.parts.map(p => p.name.trim());
   if (names.some(n => !n)) return toast('Give every part a name');
   const ok = await confirmBox('Create inspection tabs?', 'Order <b>' + esc(SU.no) + '</b> – ' + names.map(esc).join(', ') + '.<br>A project sheet is made and linked in Order Status. This cannot be undone from the app.', [['Cancel','grey',0],['Create','green',1]]);
@@ -624,8 +659,8 @@ async function suCreate(){
   try {
     const parts = [];
     for (const p of SU.parts) parts.push({ name: p.name.trim(), start: p.start, ref: p.ref || '', drawing: p.drw ? { mime: p.drw.type || 'image/jpeg', b64: await b64(p.drw) } : null });
-    await api('setupOrder', [PW, { order: SU.no, kind: SU.kind, customer: $('suCust').value.trim(), refLabel: $('suRef').value.trim() || 'Cage No.', parts: parts }]);
-    hide('suM'); toast('Order ' + SU.no + ' is ready', true); await loadTpls();
+    await api('setupOrder', [PW, { order: SU.no, item: SU.item.desc, kind: SU.kind, customer: $('suCust').value.trim(), refLabel: $('suRef').value.trim() || 'Cage No.', parts: parts }]);
+    hide('suM'); toast('Order ' + SU.no + (SU.multi ? ' item ' + (SU.k + 1) : '') + ' is ready', true); await loadTpls();
   } catch (e) { toast(e.message); } finally { b.disabled = false; b.textContent = 'Create'; }
 }
 $('drwGal').onchange = e => drwAdd(e.target.files);
