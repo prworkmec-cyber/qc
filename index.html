@@ -201,9 +201,11 @@
   <h3 style="margin:0 0 4px">Set up order <span id="suNo"></span></h3>
   <div class="hint" id="suInfo" style="white-space:pre-line"></div>
   <label class="hint" style="display:block;margin-top:8px">Customer<input id="suCust" maxlength="100" style="width:100%"></label>
+  <div class="hint" style="margin-top:10px">What is inspected?</div>
+  <div class="okng" id="suK" style="display:flex;gap:8px"><button onclick="suKind('CAGE')">Cages</button><button onclick="suKind('RING')">Rings</button></div>
   <label class="hint" style="display:block;margin-top:8px">Each report is for one<input id="suRef" maxlength="30" value="Cage No." style="width:100%"></label>
-  <div class="hint" style="margin-top:10px">How many parts does the cage have?</div>
-  <div class="okng" id="suN" style="display:flex;gap:8px"><button onclick="suParts(1)">1</button><button onclick="suParts(2)">2</button><button onclick="suParts(3)">3</button></div>
+  <div class="hint" style="margin-top:10px" id="suNH">How many parts does the cage have?</div>
+  <div class="okng" id="suN" style="display:flex;gap:8px;flex-wrap:wrap"></div>
   <div id="suP"></div>
   <div class="hint" style="margin-top:8px">A project sheet with one inspection tab per part is made and linked in Order Status. Haroon gets an email to add the drawing and check the rows.</div>
   <div class="btns"><button class="grey" onclick="hide('suM')">Cancel</button><button class="green" id="suGo" onclick="suCreate()">Create</button></div>
@@ -568,31 +570,52 @@ const PART_NAMES = { 1: ['Cage'], 2: ['Top Part', 'Bottom Part'], 3: ['Top Part'
 let SU = null;
 function suOpen(){
   const o = ORDERS.find(x => x.no === ORD); if (!o) return;
-  SU = { no: o.no, parts: [] };
+  SU = { no: o.no, parts: [], lines: o.lines || [], kind: '' };
   $('suNo').textContent = o.no; $('suInfo').textContent = o.status + (o.qty ? ' · Qty ' + o.qty : '') + '\n' + (o.desc.length > 300 ? o.desc.slice(0, 300) + '…' : o.desc);
   $('suCust').value = o.customer; $('suRef').value = 'Cage No.'; $('suP').innerHTML = '';
-  [...$('suN').children].forEach(b => b.classList.remove('on', 'ok')); $('suGo').disabled = true;
+  $('suGo').disabled = true; suKind(o.kind === 'RING' ? 'RING' : 'CAGE');
   show('suM');
 }
+// cages: 1–3 parts (top / middle / bottom); rings: one report type per ring size (1–6), rows from the ring inspection file
+function suKind(k){
+  SU.kind = k; SU.parts = [];
+  [...$('suK').children].forEach((b, i) => { const on = (i === 1) === (k === 'RING'); b.classList.toggle('on', on); b.classList.toggle('ok', on); });
+  $('suRef').value = k === 'RING' ? 'Lot No.' : 'Cage No.';
+  $('suNH').textContent = k === 'RING' ? 'How many ring sizes are in this order?' : 'How many parts does the cage have?';
+  const n = k === 'RING' ? 6 : 3;
+  $('suN').innerHTML = Array.from({ length: n }, (_, i) => '<button style="min-width:48px" onclick="suParts(' + (i + 1) + ')">' + (i + 1) + '</button>').join('');
+  $('suP').innerHTML = ''; $('suGo').disabled = true;
+  if (k === 'RING') suParts(Math.min(Math.max(SU.lines.length, 1), 6));
+}
+function ringName(t, i){   // "NORMAL STEEL RING 4MM THICKNESS INTERNAL DIA 167MM" → "Ring Ø167 – 4 mm"
+  const w = String(t).match(/(\d+(?:[.,]\d+)?)\s*MM\s*THICK/i), d = String(t).match(/DIA\.?\s*(\d+(?:[.,]\d+)?)/i);
+  return d ? 'Ring Ø' + d[1] + (w ? ' – ' + w[1] + ' mm' : '') : 'Ring ' + (i + 1);
+}
 function suParts(n){
-  const old = SU.parts; SU.parts = PART_NAMES[n].map((nm, i) => old[i] && old.length === n ? old[i] : { name: nm, start: 'STD', drw: null });
+  const old = SU.parts, ring = SU.kind === 'RING';
+  SU.parts = Array.from({ length: n }, (_, i) => old[i] && old.length === n ? old[i]
+    : ring ? { name: ringName(SU.lines[i] || '', i), ref: (SU.lines[i] || '').replace(/\s+/g, ' ').trim(), start: 'RING', drw: null }
+    : { name: PART_NAMES[n][i], start: 'STD', drw: null });
   [...$('suN').children].forEach((b, i) => { b.classList.toggle('on', i === n - 1); b.classList.toggle('ok', i === n - 1); });
   $('suGo').disabled = false; suDraw();
 }
 function suDraw(){
-  const opts = '<option value="STD">Standard cage list</option><option value="BLANK">Empty (add rows in the inspection)</option>' +
+  const ring = SU.kind === 'RING';
+  const opts = (ring ? '<option value="RING">Ring list (wire Ø, internal Ø, external Ø, finish)</option>' : '<option value="STD">Standard cage list</option>') +
+    '<option value="BLANK">Empty (add rows in the inspection)</option>' +
     TPLS.map(t => '<option value="' + esc(t.id) + '">Copy rows of: ' + esc(t.name) + '</option>').join('');
   $('suP').innerHTML = SU.parts.map((p, i) => '<div class="card" style="margin-top:10px">' +
-    '<label class="hint" style="display:block">Part ' + (i + 1) + ' name<input value="' + esc(p.name) + '" maxlength="40" style="width:100%" oninput="SU.parts[' + i + '].name=this.value"></label>' +
+    '<label class="hint" style="display:block">' + (ring ? 'Ring size ' : 'Part ') + (i + 1) + ' name<input value="' + esc(p.name) + '" maxlength="40" style="width:100%" oninput="SU.parts[' + i + '].name=this.value"></label>' +
+    (ring ? '<label class="hint" style="display:block;margin-top:6px">Ring description (WORKMEC reference on the PDF)<input value="' + esc(p.ref || '') + '" maxlength="160" style="width:100%" oninput="SU.parts[' + i + '].ref=this.value"></label>' : '') +
     '<label class="hint" style="display:block;margin-top:6px">Starting rows<select style="width:100%" onchange="SU.parts[' + i + '].start=this.value">' + opts.replace('value="' + esc(p.start) + '"', 'value="' + esc(p.start) + '" selected') + '</select></label>' +
-    '<div class="hint" style="margin-top:6px">Drawing (optional – Haroon can add it later)</div>' +
+    '<div class="hint" style="margin-top:6px">' + (ring ? 'Customer PO / drawing picture' : 'Drawing') + ' (optional – Haroon can add it later)</div>' +
     (p.drw ? '<img src="' + url(p.drw) + '" style="max-width:100%;max-height:140px;display:block;margin:4px 0;border-radius:6px">' : '') +
     '<div class="btns" style="margin-top:4px"><button class="green" onclick="SET_TO=' + i + ';$(\'setCam\').value=\'\';$(\'setCam\').click()">📷 Camera</button>' +
     '<button onclick="SET_TO=' + i + ';$(\'setGal\').value=\'\';$(\'setGal\').click()">🖼 Gallery</button>' +
     (p.drw ? '<button class="grey" onclick="SU.parts[' + i + '].drw=null;suDraw()">Remove</button>' : '') + '</div></div>').join('');
 }
 async function suCreate(){
-  if (!SU || !SU.parts.length) return toast('Choose 1, 2 or 3 parts');
+  if (!SU || !SU.parts.length) return toast(SU && SU.kind === 'RING' ? 'Choose the number of ring sizes' : 'Choose 1, 2 or 3 parts');
   const names = SU.parts.map(p => p.name.trim());
   if (names.some(n => !n)) return toast('Give every part a name');
   const ok = await confirmBox('Create inspection tabs?', 'Order <b>' + esc(SU.no) + '</b> – ' + names.map(esc).join(', ') + '.<br>A project sheet is made and linked in Order Status. This cannot be undone from the app.', [['Cancel','grey',0],['Create','green',1]]);
@@ -600,8 +623,8 @@ async function suCreate(){
   const b = $('suGo'); b.disabled = true; b.textContent = 'Creating…';
   try {
     const parts = [];
-    for (const p of SU.parts) parts.push({ name: p.name.trim(), start: p.start, drawing: p.drw ? { mime: p.drw.type || 'image/jpeg', b64: await b64(p.drw) } : null });
-    await api('setupOrder', [PW, { order: SU.no, customer: $('suCust').value.trim(), refLabel: $('suRef').value.trim() || 'Cage No.', parts: parts }]);
+    for (const p of SU.parts) parts.push({ name: p.name.trim(), start: p.start, ref: p.ref || '', drawing: p.drw ? { mime: p.drw.type || 'image/jpeg', b64: await b64(p.drw) } : null });
+    await api('setupOrder', [PW, { order: SU.no, kind: SU.kind, customer: $('suCust').value.trim(), refLabel: $('suRef').value.trim() || 'Cage No.', parts: parts }]);
     hide('suM'); toast('Order ' + SU.no + ' is ready', true); await loadTpls();
   } catch (e) { toast(e.message); } finally { b.disabled = false; b.textContent = 'Create'; }
 }
