@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORKMEC QC – TEST</title>
+<meta name="theme-color" content="#1F4E78">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WORKMEC QC">
+<style>
+  :root{--blue:#1F4E78;--bg:#F4F6F9;--card:#fff;--line:#E1E5EB;--green:#2E7D32;--red:#C62828;--amber:#B26A00;--muted:#6B7280;--nom:#DCEAF7;--det:#E3F1E4}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#1F2937}
+  header{background:var(--blue);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px}
+  header h1{margin:0;font-size:18px;flex:1}
+  header .sub{font-size:13px;opacity:.85}
+  header button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 12px;font-size:14px}
+  main{padding:12px 16px 120px;max-width:1100px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+  button,select,input,textarea{font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-family:inherit}
+  button{border:none;color:#fff;font-weight:bold;cursor:pointer;background:var(--blue)}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  .grey{background:#6B7280} .green{background:var(--green)} .red{background:var(--red)}
+  .hidden{display:none!important}
+  #msg{position:fixed;left:16px;right:16px;bottom:96px;padding:12px;border-radius:8px;color:#fff;display:none;text-align:center;font-weight:bold;z-index:90}
+  #login{max-width:420px;margin:30px auto} #login input,#login button{width:100%;margin:8px 0} #login input{font-size:20px;text-align:center}
+  .tpl{display:block;width:100%;text-align:left;font-size:18px;padding:18px 16px;margin-bottom:10px;border-radius:10px;position:relative}
+  .tpl small{display:block;font-weight:normal;font-size:13px;opacity:.85;margin-top:4px}
+  .hdrf{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .hdrf label{font-size:13px;color:var(--muted);display:block} .hdrf input{width:100%;margin-top:4px}
+  /* inspection table: POS | DESCRIPTION | NOMINAL / DETECTED | PHOTO */
+  .th,.it{display:grid;grid-template-columns:48px minmax(120px,1.1fr) minmax(150px,1fr) minmax(220px,1.6fr);border:1px solid var(--line);border-top:none;background:#fff}
+  .th{border-top:1px solid var(--line);border-radius:10px 10px 0 0;background:var(--blue);color:#fff;font-weight:bold;font-size:13px;position:sticky;top:52px;z-index:5}
+  .th>div,.it>div{padding:10px 8px;border-right:1px solid var(--line)} .th>div:last-child,.it>div:last-child{border-right:none}
+  .it .pos{font-weight:bold;text-align:center;font-size:18px;display:flex;align-items:center;justify-content:center}
+  .it .ds{font-weight:bold;font-size:15px;display:flex;align-items:center}
+  .q{padding:0!important;display:flex;flex-direction:column}
+  .q .nom{background:var(--nom);padding:8px;font-weight:bold;font-size:16px;text-align:center;border-bottom:1px solid var(--line)}
+  .q .nom small,.q .det small{display:block;font-size:11px;color:var(--muted);font-weight:normal}
+  .q .det{background:var(--det);padding:8px;flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .q .det input{width:100%;font-size:20px;text-align:center;font-weight:bold}
+  .q .det.ok input{border:2px solid var(--green)} .q .det.ng input{border:2px solid var(--red);color:var(--red)}
+  .res{font-size:12px;font-weight:bold;text-align:center} .det.ok .res{color:var(--green)} .det.ng .res{color:var(--red)}
+  .okng{display:flex;gap:6px} .okng button{flex:1;background:#E5E7EB;color:#1F2937;padding:12px 6px}
+  .okng button.on.ok{background:var(--green);color:#fff} .okng button.on.ng{background:var(--red);color:#fff}
+  .ph{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+  .ph .t{position:relative;width:136px;height:102px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000}
+  .ph .t img,.ph .t video{width:100%;height:100%;object-fit:cover;display:block} .ph .t img{object-fit:contain}
+  .ph .t i{position:absolute;bottom:2px;right:2px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-style:normal;padding:1px 5px;border-radius:4px}
+  .ph .t i.up{background:#2E7D32}
+  .ph .t em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-style:normal;text-align:center}
+  .obi{border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;font-size:14px} .obi b{font-size:15px} .obi .btns{margin-top:8px}
+  .ph .t span{position:absolute;top:2px;left:2px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:1px 5px;border-radius:4px}
+  .addb{width:104px;height:104px;border-radius:6px;border:2px dashed #9CA3AF;background:#F9FAFB;color:#374151;font-size:13px;font-weight:bold;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:4px;text-align:center}
+  .addb b{font-size:26px}
+  .it .pos{flex-direction:column;gap:6px}
+  .rb{display:flex;flex-direction:column;gap:4px} .rb button{background:#E5E7EB;color:#374151;padding:3px 0;width:30px;font-size:14px;border-radius:6px}
+  .rb button.x{color:#C62828}
+  #reM label{display:block;font-size:13px;color:var(--muted);margin-top:8px} #reM input,#reM select{width:100%;margin-top:3px}
+  .it.miss{box-shadow:inset 4px 0 0 var(--amber)}
+  .addb small{font-weight:normal;font-size:11px;color:var(--muted)}
+  .phc.drop{background:#E8F1FB;outline:3px dashed var(--blue);outline-offset:-6px}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 12px rgba(0,0,0,.08);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:30}
+  .bar .in{max-width:1100px;margin:0 auto;display:flex;gap:10px;align-items:center} .bar .in span{flex:1;color:var(--muted);font-size:14px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:70;padding:12px}
+  .modal .box{background:#fff;border-radius:12px;max-width:820px;width:100%;max-height:94vh;overflow:auto;padding:14px}
+  .modal img,.modal video{max-width:100%;max-height:68vh;display:block;margin:0 auto;border-radius:8px;background:#000}
+  .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap} .btns button{flex:1;min-width:110px}
+  .prog{height:12px;background:#E5E7EB;border-radius:6px;overflow:hidden;margin:12px 0} .prog div{height:100%;background:var(--green);width:0;transition:width .2s}
+  .hint{font-size:13px;color:var(--muted);margin:4px 0 8px}
+  #recT{font-size:28px;font-weight:bold;text-align:center;margin:8px 0;color:var(--red)}
+  @media (max-width:700px){
+    .th{display:none}
+    .it{grid-template-columns:44px 1fr;border-radius:10px;margin-bottom:10px;border-top:1px solid var(--line)}
+    .it .q{grid-column:1 / span 2;border-right:none;border-top:1px solid var(--line)}
+    .it .phc{grid-column:1 / span 2;border-top:1px solid var(--line)}
+    .it .ds{border-right:none}
+  }
+
+  /* ===== row cards (design A): dark title bar per row, nominal + detected side by side ===== */
+  body{background:#EEF1F6}
+  header{background:linear-gradient(90deg,#14284B,#1F4E78)}
+  .th{display:none!important}
+  #rows .it{display:block!important;border:none!important;border-radius:16px!important;margin:0 0 14px!important;background:#fff;box-shadow:0 2px 10px rgba(20,40,75,.12);overflow:hidden}
+  #rows .it>div{border:none!important;padding:0}
+  #rows .it.miss{box-shadow:0 2px 10px rgba(20,40,75,.12),inset 5px 0 0 var(--amber)}
+  .it .hd{display:flex!important;align-items:center;gap:10px;padding:10px 12px!important;background:linear-gradient(90deg,#14284B,#2A5C8F);color:#fff}
+  .it .hd .no{width:30px;height:30px;border-radius:50%;background:#FFB300;color:#14284B;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  .it .hd .tt{flex:1;font-weight:700;font-size:15.5px;line-height:1.25}
+  .it .hd .dn{font-size:18px}
+  .it .hd .ic{background:rgba(255,255,255,.15);width:36px;height:36px;border-radius:10px;padding:0;margin:0;font-size:15px;color:#fff;flex:none}
+  .it .bd{display:flex!important;gap:10px;padding:12px!important;align-items:stretch}
+  .it .bd .nom{flex:1;background:#F3F6FB;border-radius:12px;padding:8px 10px!important;display:flex;flex-direction:column;justify-content:center;font-weight:bold;font-size:17px;color:#14284B;border:none!important}
+  .it .lab{display:block;font-size:10px;letter-spacing:1px;color:#7A8599;font-weight:700;margin-bottom:2px}
+  .it .bd .nom small{display:block;font-size:11px;color:#7A8599;font-weight:normal}
+  .it .bd .det{flex:1.3;background:transparent!important;padding:0!important;display:flex;flex-direction:column;gap:4px;justify-content:center}
+  .it .bd .det input{width:100%;font-size:20px;font-weight:800;text-align:center;border:2px solid #D5DCE7;border-radius:12px;padding:9px;background:#fff}
+  .it .bd .det.ok input{border-color:var(--green);background:#F1F8F1} .it .bd .det.ng input{border-color:var(--red);background:#FDF1F1;color:var(--red)}
+  .it .bd .det .okng{display:flex;gap:8px} .it .bd .det .okng button{flex:1;margin:0;padding:11px;border-radius:12px;background:#E9EDF3;color:#14284B}
+  .it .bd .det .okng button.on.ok{background:var(--green);color:#fff} .it .bd .det .okng button.on.ng{background:var(--red);color:#fff}
+  .it .bd .det .nm2{font-size:13px;color:#7A8599;text-align:center}
+  .it .phc{padding:0 12px 12px!important}
+  .it .ph{gap:8px}
+  .it .ph .t{width:96px;height:72px;border-radius:10px}
+  .it .addb{width:72px;height:72px;border-radius:10px;border:2px dashed #AAB6C8;background:#FAFBFD;font-size:11px;gap:2px}
+  .it .addb b{font-size:22px} .it .addb small{display:none}
+  .it .addb.vid{width:auto;flex:1;min-width:160px;flex-direction:row;gap:8px;border:none;background:#14284B;color:#fff;font-size:15px}
+  .it .hd .mv{display:flex;flex-direction:column;gap:2px;flex:none}
+  .it .hd .mv button{background:rgba(255,255,255,.15);color:#fff;width:34px;height:17px;padding:0;margin:0;font-size:10px;border-radius:5px;line-height:1}
+  #rows .ins{display:flex;justify-content:center;margin:-6px 0 8px}
+  #rows .ins button{width:34px;height:26px;padding:0;margin:0;border-radius:13px;background:#fff;color:#14284B;border:2px solid #AAB6C8;font-size:16px;line-height:1}
+  #covC,#sdrC,.hdrf{border-radius:16px;box-shadow:0 2px 10px rgba(20,40,75,.08);border:none}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">WORKMEC QC</h1><span style="background:#C62828;color:#fff;font-weight:bold;padding:4px 8px;border-radius:6px;font-size:13px">TEST</span>
+  <div class="sub" id="who"></div>
+  <button id="backB" class="hidden" onclick="goHome()">◀ Back</button>
+  <button id="obB" class="hidden" onclick="obShow()" title="Submission status">📤 <span id="obN">Status</span></button>
+  <button id="loB" class="hidden" onclick="logout()">Log out</button>
+</header>
+<main>
+  <div id="login" class="card">
+    <img src="../logo.png" alt="WORKMEC" style="display:block;width:100%;max-width:300px;margin:4px auto 14px">
+    <div style="text-align:center;font-weight:bold;color:var(--blue)">Inspection Reports</div>
+    <input id="pw" type="password" placeholder="Password" autocomplete="off">
+    <button onclick="doLogin()">Login</button>
+  </div>
+
+  <div id="home" class="hidden">
+    <div class="card" id="ordC">
+      <label class="hint" style="margin:0 0 6px;display:block">Order (IN WAITING / IN PRODUCTION):</label>
+      <select id="ordSel" style="width:100%" onchange="pickOrder(this.value)"></select>
+      <div id="ordInfo" class="hint" style="white-space:pre-line;margin-top:8px"></div>
+    </div>
+    <div id="ordParts"></div>
+    <div class="hint" id="othH" style="margin-top:14px">Other inspections:</div>
+    <div id="tplList"></div>
+  </div>
+
+  <div id="form" class="hidden">
+    <div class="card hdrf">
+      <div><label>Report</label><div id="fTpl" style="font-weight:bold;margin-top:8px"></div></div>
+      <div><label id="refL">Cage No.</label><input id="fRef" inputmode="text" autocomplete="off" oninput="dirty(); refSoon()" onchange="refSet()"></div>
+      <div><label>Date</label><input id="fDate" type="date" oninput="dirty()"></div>
+    </div>
+    <div class="card warn hidden" id="editB"></div>
+    <div class="card hidden" id="covC">
+      <div class="hint" style="margin:0 0 6px">FIRST PAGE OF THE PDF – type what you have (all optional)</div>
+      <label>Description of the document<input id="cTitle" maxlength="160" placeholder="e.g. Inspection File # Sample cage 155 x 6000" oninput="dirty()" style="width:100%"></label>
+      <label>Customer<input id="cCust" maxlength="100" oninput="dirty()" style="width:100%"></label>
+      <label>Customer reference<input id="cRef" maxlength="100" placeholder="e.g. PO, offer or sample no." oninput="dirty()" style="width:100%"></label>
+      <label>WORKMEC reference<input id="cWkm" maxlength="100" placeholder="empty = SAMPLE + sample name" oninput="dirty()" style="width:100%"></label>
+    </div>
+    <div class="card hidden" id="sdrC">
+      <div class="hint" style="margin:0 0 6px">DRAWING (optional) – each picture becomes a page after the first page</div>
+      <div class="ph" id="sdrP"></div>
+      <div class="btns"><button class="green" onclick="drwPick(true)">📷 Camera</button><button onclick="drwPick(false)">🖼 Gallery</button></div>
+    </div>
+    <div class="card hidden" id="drwC"><div class="hint" style="margin:0 0 6px">DRAWING – tap to enlarge</div><img id="drwImg" alt="Drawing" style="display:block;width:100%;max-height:340px;object-fit:contain;cursor:zoom-in" onclick="show('drM')"></div>
+    <div class="card hidden" id="drwAddC"><div class="hint" id="drwAddH" style="margin:0 0 6px">No drawing for this part yet</div>
+      <div class="btns" style="margin-top:0"><button class="green" onclick="setDrwPick(true)">📷 Drawing from camera</button><button onclick="setDrwPick(false)">🖼 Drawing from gallery</button></div></div>
+    <div class="th"><div>POS.</div><div>DESCRIPTION</div><div>NOMINAL / DETECTED</div><div>PHOTO</div></div>
+    <div id="rows"></div>
+    <button class="grey" style="margin-top:8px" onclick="rowAdd('')">＋ Add row at the end</button>
+    <div class="card" style="margin-top:10px">
+      <label class="hint">Final notes (optional)</label>
+      <textarea id="fNotes" rows="3" maxlength="1500" style="width:100%" oninput="dirty()"></textarea>
+    </div>
+  </div>
+
+  <div id="done" class="hidden card" style="text-align:center;padding:24px">
+    <div style="font-size:46px">✅</div>
+    <h2 style="margin:6px 0">Report submitted</h2>
+    <div id="dRes" style="font-weight:bold;font-size:18px;margin:8px 0"></div>
+    <div class="btns" style="max-width:520px;margin:16px auto 0">
+      <button class="green" id="dPdf">Open PDF</button>
+      <button class="grey" id="dFol">Open folder</button>
+    </div>
+    <div class="btns" style="max-width:520px;margin:10px auto 0"><button onclick="goHome()">New inspection</button></div>
+  </div>
+</main>
+
+<div class="bar hidden" id="bar"><div class="in"><span id="cnt"></span><button class="grey" onclick="clearForm()">Clear</button><button class="green" id="subB" onclick="submitR()">Submit report</button></div></div>
+
+<!-- hidden pickers -->
+<input id="camIn" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="galIn" type="file" accept="image/*" multiple class="hidden">
+<input id="vidIn" type="file" accept="video/*" class="hidden">
+<input id="drwCam" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="drwGal" type="file" accept="image/*" multiple class="hidden">
+<input id="setCam" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="setGal" type="file" accept="image/*" class="hidden">
+
+<!-- first time an order is picked: set it up -->
+<div class="modal" id="suM"><div class="box" style="max-width:560px">
+  <h3 style="margin:0 0 4px">Set up order <span id="suNo"></span></h3>
+  <div class="hint" id="suInfo" style="white-space:pre-line"></div>
+  <label class="hint" style="display:block;margin-top:8px">Customer<input id="suCust" maxlength="100" style="width:100%"></label>
+  <label class="hint" style="display:block;margin-top:8px">Each report is for one<input id="suRef" maxlength="30" value="Cage No." style="width:100%"></label>
+  <div class="hint" style="margin-top:10px">How many parts does the cage have?</div>
+  <div class="okng" id="suN" style="display:flex;gap:8px"><button onclick="suParts(1)">1</button><button onclick="suParts(2)">2</button><button onclick="suParts(3)">3</button></div>
+  <div id="suP"></div>
+  <div class="hint" style="margin-top:8px">A project sheet with one inspection tab per part is made and linked in Order Status. Haroon gets an email to add the drawing and check the rows.</div>
+  <div class="btns"><button class="grey" onclick="hide('suM')">Cancel</button><button class="green" id="suGo" onclick="suCreate()">Create</button></div>
+</div></div>
+
+<!-- photo source: camera or gallery -->
+<div class="modal" id="srcM" onclick="if(event.target===this)hide('srcM')"><div class="box" style="max-width:360px">
+  <h3 style="margin:0 0 10px">Add photo</h3>
+  <div class="btns" style="flex-direction:column">
+    <button class="green" style="padding:16px;font-size:18px" onclick="hide('srcM'); cam(PH_POS, -1)">📷 Camera</button>
+    <button style="padding:16px;font-size:18px" onclick="hide('srcM'); gal(PH_POS)">🖼 Gallery</button>
+    <div class="hint" style="margin:-4px 0 4px;text-align:center">In the gallery, press and hold a photo, then tap the others to pick several at once</div>
+    <button class="grey" onclick="hide('srcM')">Cancel</button>
+  </div>
+</div></div>
+
+<!-- photo preview -->
+<div class="modal" id="pvM"><div class="box">
+  <img id="pvImg" alt="">
+  <div class="btns"><button class="red" id="pvDel">🗑 Delete</button><button class="grey" id="pvRt">⟳ Rotate</button><button class="grey" id="pvRe">📷 Retake</button><button onclick="hide('pvM')">Close</button></div>
+</div></div>
+
+<!-- drawing full size -->
+<div class="modal" id="drM" onclick="hide('drM')"><div class="box" style="max-width:1100px"><img id="drBig" alt="Drawing" style="max-height:88vh;width:auto;max-width:100%"></div></div>
+
+<!-- video recorder -->
+<div class="modal" id="vrM"><div class="box">
+  <video id="vrLive" autoplay muted playsinline></video>
+  <div id="recT">0:00 / 0:30</div>
+  <div class="hint" style="text-align:center" id="vrHint">Up to 30 seconds. The video is saved at reduced quality so it uploads quickly.</div>
+  <div class="btns"><button class="red" id="vrGo">● Start</button><button class="grey" id="vrFile">Choose video file</button><button class="grey" onclick="vrClose()">Cancel</button></div>
+</div></div>
+
+<!-- video preview -->
+<div class="modal" id="vpM"><div class="box">
+  <video id="vpV" controls playsinline></video>
+  <div class="btns"><button class="red" id="vpDel">🗑 Delete</button><button class="grey" id="vpRe">● Record again</button><button onclick="hide('vpM')">Close</button></div>
+</div></div>
+
+<!-- confirm / progress -->
+<div class="modal" id="cfM"><div class="box" style="max-width:480px">
+  <h3 id="cfH" style="margin:0 0 8px"></h3><div id="cfB" style="font-size:15px;line-height:1.5"></div>
+  <div class="btns" id="cfBtns"></div>
+</div></div>
+<div class="modal" id="pgM"><div class="box" style="max-width:480px">
+  <h3 style="margin:0 0 6px">Submitting report…</h3>
+  <div id="pgT" class="hint">Starting</div><div class="prog"><div id="pgBar"></div></div>
+  <div class="hint">Keep this screen open until it finishes.</div>
+</div></div>
+
+<!-- add / edit an inspection row (applies to all future reports) -->
+<!-- after a camera photo: keep shooting for the same row -->
+<div class="modal" id="moreM"><div class="box" style="max-width:360px">
+  <h3 style="margin:0 0 10px" id="moreH">Photo added</h3>
+  <div class="btns" style="flex-direction:column">
+    <button class="green" style="padding:16px;font-size:18px" onclick="hide('moreM'); cam(PH_POS, -1)">📷 Take another</button>
+    <button class="grey" style="padding:14px" onclick="hide('moreM')">Done</button>
+  </div>
+</div></div>
+
+<div class="modal" id="reM"><div class="box" style="max-width:460px">
+  <h3 id="reH" style="margin:0 0 4px">Add row</h3>
+  <div class="hint" id="reHint">Saved in the template: every future report gets this change, and the Top/Bottom tab is updated.</div>
+  <label>Description<input id="reD" maxlength="120" placeholder="e.g. FULL LENGTH PICTURE"></label>
+  <label>Type<select id="reT" onchange="reType()">
+    <option value="NUMBER">Measurement (number with tolerance)</option><option value="OKNG">OK / NG</option>
+    <option value="PHOTO">Photo only</option><option value="TEXT">Text</option><option value="DATE">Date</option><option value="VIDEO">Video</option></select></label>
+  <label>Nominal (shown in the report)<input id="reN" maxlength="60" placeholder="e.g. 2980 ±5"></label>
+  <div id="reMM" style="display:flex;gap:8px"><label style="flex:1">Min<input id="reMin" inputmode="decimal"></label><label style="flex:1">Max<input id="reMax" inputmode="decimal"></label></div>
+  <label id="reOL">Position (1 = first row)<input id="reO" type="number" inputmode="numeric" min="1"></label>
+  <label>Photo<select id="reP"><option value="OPTIONAL">Optional</option><option value="REQUIRED">Required</option><option value="NONE">No photo</option></select></label>
+  <div class="btns"><button class="grey" onclick="hide('reM')">Cancel</button><button class="green" id="reS">Save</button></div>
+</div></div>
+
+<!-- reports being sent in the background -->
+<div class="modal" id="obM"><div class="box" style="max-width:560px">
+  <h3 style="margin:0 0 6px">Submission status</h3>
+  <div class="hint">They are sent in the background – keep the app open (any screen). If it is closed, sending continues the next time it is opened.</div>
+  <div id="obL"></div>
+  <div class="btns"><button onclick="hide('obM')">Close</button></div>
+</div></div>
+
+<div id="msg"></div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbzM8r1al8sZzaPswgE6z2J_Ldo9K7ZEsoqUJ9geUWIbaVFgdXnW-9kxcHCpk6XPxU7F/exec';   // TEST backend   // Apps Script backend (Deploy → Web app → URL ending in /exec)
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'];
+let PW = '', NAME = '', TPLS = [], T = null, D = null, OFFSET = 0, tmo;
+
+/* ---------- basics ---------- */
+let ERRN = 0;
+function logErr(where, e){   // written to the ERRORS tab of the WORKMEC QC sheet
+  if (!PW || ++ERRN > 20) return;
+  const m = where + ': ' + (e && (e.stack || e.message) || e) + ' | ' + navigator.userAgent;
+  fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ fn:'logError', args:[PW, m.slice(0, 1400)] }) }).catch(() => {});
+}
+window.addEventListener('error', e => logErr('page', e.error || e.message));
+window.addEventListener('unhandledrejection', e => logErr('promise', e.reason));
+function toast(t, ok){ const m=$('msg'); m.textContent=t; m.style.background=ok?'#2E7D32':'#C62828'; m.style.display='block'; clearTimeout(tmo); tmo=setTimeout(()=>m.style.display='none', ok?3000:7000); }
+function show(id){ $(id).style.display='flex'; } function hide(id){ $(id).style.display='none'; }
+function api(fn, args){
+  return fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ fn, args }) })
+    .then(r => r.json(), () => { throw new Error('No internet / server not reachable'); })
+    .then(r => { if (!r.ok) throw new Error(r.error); return r.data; });
+}
+function confirmBox(h, b, btns){
+  return new Promise(res => {
+    $('cfH').textContent = h; $('cfB').innerHTML = b; $('cfBtns').innerHTML = '';
+    btns.forEach(([label, cls, val]) => { const x = document.createElement('button'); x.textContent = label; x.className = cls; x.onclick = () => { hide('cfM'); res(val); }; $('cfBtns').appendChild(x); });
+    show('cfM');
+  });
+}
+const now = () => new Date(Date.now() + OFFSET);
+function dubai(d){ return new Date(d.getTime() + 4*3600000); }   // UAE = UTC+4
+function isoToday(){ const d = dubai(now()); return d.toISOString().slice(0,10); }
+function stampText(){ const d = dubai(now()), p = n => String(n).padStart(2,'0');
+  return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()); }
+
+/* ---------- login ---------- */
+function doLogin(auto){
+  const pw = auto ? PW : $('pw').value.trim();
+  if (!pw) return toast('Enter your password');
+  $('login').classList.add('hidden');
+  api('login', [pw]).then(u => {
+    PW = pw; NAME = u.name; try { localStorage.setItem('qcS_t', pw); } catch(e){}
+    $('who').textContent = u.name; $('loB').classList.remove('hidden'); $('pw').value = '';
+    api('serverNow', []).then(t => OFFSET = t - Date.now()).catch(()=>{});
+    $('obB').classList.remove('hidden'); sendQ();
+    return loadTpls();
+  }).catch(e => { $('login').classList.remove('hidden'); if (auto) { try { localStorage.removeItem('qcS_t'); } catch(x){} } toast(e.message); });
+}
+function logout(){ try { localStorage.removeItem('qcS_t'); } catch(e){} location.reload(); }
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+(function(){ let s = null; try { s = localStorage.getItem('qcS_t'); } catch(e){} if (s) { PW = s; doLogin(true); } })();
+
+let ORDERS = [], ORD = '';
+function loadTpls(){
+  return Promise.all([api('getTemplates', [PW]), api('getOrders', [PW]).catch(e => { toast('Orders: ' + e.message); return []; })])
+    .then(([t, o]) => { TPLS = t; ORDERS = o; renderHome(); });
+}
+function tplBtn(t, drafts){
+  const i = TPLS.findIndex(x => x.id === t.id);
+  return '<button class="tpl" onclick="openTpl(' + i + ')">' + esc(t.name) + '<small>' + t.items.length + ' items' + (drafts.indexOf(t.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>';
+}
+function pickOrder(no){ ORD = no; try { localStorage.setItem('qcOrd_t', no); } catch(e){} renderHome(); }
+async function renderHome(){
+  const drafts = await dbKeys();
+  if (!ORD) { try { ORD = localStorage.getItem('qcOrd_t') || ''; } catch(e){} }
+  if (ORD && !ORDERS.some(o => o.no === ORD)) ORD = '';
+  $('ordSel').innerHTML = '<option value="">– choose the order –</option>' + ORDERS.map(o => '<option value="' + esc(o.no) + '"' + (o.no === ORD ? ' selected' : '') + '>' +
+    esc(o.no + ' · ' + o.customer + ' · ' + o.status + (o.parts.length ? '' : ' · not set up')) + '</option>').join('');
+  const o = ORDERS.find(x => x.no === ORD);
+  $('ordInfo').textContent = o ? (o.desc.length > 260 ? o.desc.slice(0, 260) + '…' : o.desc) + (o.qty ? '\nQty: ' + o.qty : '') : '';
+  $('ordParts').innerHTML = !o ? '' : o.parts.length ? o.parts.map(p => tplBtn(TPLS.find(t => t.id === p.id) || p, drafts)).join('')
+    : '<div class="card" style="text-align:center"><div style="margin-bottom:10px">Order <b>' + esc(o.no) + '</b> is not set up for inspection yet.</div><button class="green" onclick="suOpen()">⚙ Set up this order</button></div>';
+  const open = {}; ORDERS.forEach(x => open[x.no] = 1);
+  const other = TPLS.filter(t => !t.order);
+  $('othH').classList.toggle('hidden', !other.length);
+  $('tplList').innerHTML = other.map(t => tplBtn(t, drafts)).join('');
+  $('tplList').innerHTML += '<button class="tpl" onclick="openSample()">＋ Sample inspection (no order)' +
+    '<small>Type the first page, rows and photos yourself' + (drafts.indexOf(SAMPLE.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>';
+  goHome(true);
+}
+function goHome(noReload){
+  ['form','done','login'].forEach(i => $(i).classList.add('hidden')); $('bar').classList.add('hidden');
+  $('home').classList.remove('hidden'); $('backB').classList.add('hidden'); $('title').textContent = 'WORKMEC QC';
+  T = null; D = null; window.scrollTo(0,0);
+  if (noReload !== true) renderHome();
+}
+
+/* ---------- form ---------- */
+const SAMPLE = { id: 'SAMPLE', name: 'Sample inspection', refLabel: 'Sample', items: [], sample: true };   // one-off report, nothing comes from the sheet
+// standard checks for a sample, taken from WORKMEC's own inspection files (2294, 26/191, BWF-USA, 2341, 2360).
+// Nominal is left for the operator; rows left completely empty are not printed in the PDF.
+const SAMPLE_STD = [
+  ['Total cage length (mm)', '', 'TEXT'], ['External diameter of cage (mm)', '', 'TEXT'], ['Number of parts (1 / 2 / 3)', '', 'TEXT'],
+  ['Number of longitudinal wires', '', 'TEXT'], ['Longitudinal wire diameter (mm)', '', 'TEXT'], ['Number of rings', '', 'TEXT'],
+  ['Ring wire diameter (mm)', '', 'TEXT'], ['Ring pitch – distance between rings (mm)', '', 'TEXT'], ['Top ring wire diameter (mm)', '', 'TEXT'],
+  ['Distance top to first ring (mm)', '', 'TEXT'], ['Distance last ring to bottom (mm)', '', 'TEXT'],
+  ['Collar external diameter (mm)', '', 'TEXT'], ['Collar internal diameter (mm)', '', 'TEXT'], ['Collar side wall height (mm)', '', 'TEXT'],
+  ['Venturi length (mm)', '', 'TEXT'], ['Venturi internal diameter (mm)', '', 'TEXT'],
+  ['Bottom cap diameter (mm)', '', 'TEXT'], ['Bottom cap height (mm)', '', 'TEXT'], ['Joints between parts', '', 'TEXT'],
+  ['Welding resistance', '50 Kg', 'VIDEO'], ['Linearity', 'Visual', 'OKNG'], ['Wires equally spaced on the rings', 'Visual', 'OKNG'],
+  ['Packaging integrity', 'Visual', 'OKNG']];
+function sampleStd(){ return SAMPLE_STD.map((x, i) => ({ pos: 's' + (i + 1), no: i + 1, desc: x[0], nominal: x[1], min: '', max: '', type: x[2], photo: 'OPTIONAL' })); }
+function openTpl(i){ return openT(TPLS[i]); }
+function openSample(){ return openT(SAMPLE); }
+function reopenT(t){ return openT(t.sample ? SAMPLE : TPLS.find(x => x.id === t.id) || t); }
+async function openT(t){
+  T = t.sample ? Object.assign({}, SAMPLE, { items: [] }) : t;
+  const saved = await dbGet(T.id);
+  D = { ref:'', date: isoToday(), notes:'', items:{} };
+  if (T.sample) { const st = sampleStd(); Object.assign(D, { rows: st, cover: {}, drw: [], seq: st.length }); }
+  if (saved) {
+    const a = await confirmBox('Saved draft found', 'There is an unfinished ' + esc(T.name) + ' report' + (saved.ref ? ' for ' + esc(T.refLabel) + ' <b>' + esc(saved.ref) + '</b>' : '') + '.', [['Start new','grey','new'],['Continue draft','green','go']]);
+    if (a === 'go') D = saved; else { await dbDel(T.id); if (saved.rid) api('discardReport', [PW, saved.rid]).catch(() => {}); }
+  }
+  if (T.sample) { D.rows = D.rows || []; D.cover = D.cover || {}; D.drw = D.drw || []; T.items = D.rows; }
+  renderForm();
+}
+function renderForm(){
+  const ent = x => x && (x.b || x.id) ? x : x ? { b: x, id: null } : null;   // photo/video = { b: blob, id: Drive file id once uploaded }
+  T.items.forEach(it => { const a = D.items[it.pos] = D.items[it.pos] || { value:'', photos:[], video:null }; a.photos = a.photos.map(ent); a.video = ent(a.video);
+    if (it.type === 'VIDEO') a.value = ''; });   // video rows have no typed value
+  const e = D.edit; $('editB').classList.toggle('hidden', !e);
+  if (e) $('editB').innerHTML = '⚠ <b>' + esc(T.refLabel + ' ' + e.ref) + ' was already submitted</b> on ' + esc(e.at) + ' by ' + esc(e.by) + ' (Rev ' + e.rev + ').<br>' +
+    'Its details are loaded below – change what is needed and press <b>Submit report</b> to update its PDF (Rev ' + (e.rev + 1) + ') and its column in the sheet.';
+  $('home').classList.add('hidden'); $('form').classList.remove('hidden'); $('bar').classList.remove('hidden'); $('backB').classList.remove('hidden');
+  $('title').textContent = T.name; $('fTpl').textContent = T.name; $('refL').textContent = T.sample ? 'Sample name / no.' : T.refLabel;
+  $('covC').classList.toggle('hidden', !T.sample); $('sdrC').classList.toggle('hidden', !T.sample);
+  if (T.sample) { const c = D.cover; $('cTitle').value = c.title || ''; $('cCust').value = c.customer || ''; $('cRef').value = c.custRef || ''; $('cWkm').value = c.wkmRef || '';
+    D.drw = D.drw.map(ent); drawDrw(); }
+  $('fRef').value = D.ref; $('fDate').value = D.date; $('fNotes').value = D.notes;
+  $('rows').innerHTML = (T.items.length ? '<div class="ins"><button title="Add a row at the top" onclick="rowAdd(\'^\')">＋</button></div>' : '') + T.items.map(rowHtml).join('') + (T.sample && !T.items.length ? '<div class="card hint" style="text-align:center">No rows yet – tap <b>＋ Add row</b> below for each check (description, nominal, photos).</div>' : '');
+  T.items.forEach(it => { drawPh(it.pos); paintRes(it.pos); });
+  count(); window.scrollTo(0,0); loadDrawing(); pump(); thumbs();
+}
+function rowHtml(it){
+  const p = esc(it.pos), v = D.items[it.pos].value;
+  let det;
+  if (it.type === 'OKNG') det = '<div class="okng"><button class="ok" onclick="setOk(\'' + p + '\',\'OK\')">OK</button><button class="ng" onclick="setOk(\'' + p + '\',\'NG\')">NG</button></div>';
+  else if (it.type === 'PHOTO') det = '<div class="nm2">photos below</div>';
+  else if (it.type === 'VIDEO') det = '<div class="nm2">video below</div>';   // nothing to type
+  else if (it.type === 'DATE') det = '<input type="date" value="' + esc(v) + '" oninput="setV(\'' + p + '\',this.value)">';
+  else if (it.type === 'NUMBER') det = '<input inputmode="decimal" placeholder="type value" value="' + esc(v) + '" oninput="setV(\'' + p + '\',this.value)">';
+  else det = '<input placeholder="' + (it.type === 'VIDEO' ? 'value (optional)' : 'type here') + '" value="' + esc(v) + '" oninput="setV(\'' + p + '\',this.value)">';
+  const tol = it.type === 'NUMBER' && (it.min !== '' || it.max !== '') ? 'min ' + (it.min || '–') + ' · max ' + (it.max || '–') : '';
+  return '<div class="it" id="r_' + p + '"><div class="hd"><span class="no">' + esc(it.no || it.pos) + '</span><span class="tt">' + esc(it.desc) + '</span><span class="dn" id="k_' + p + '"></span>' +
+    '<span class="mv"><button title="Move up" onclick="rowMove(\'' + p + '\',-1)">▲</button><button title="Move down" onclick="rowMove(\'' + p + '\',1)">▼</button></span>' +
+    '<button class="ic" title="Edit this row" onclick="rowEdit(\'' + p + '\')">✎</button><button class="ic" title="Remove this row" onclick="rowDel(\'' + p + '\')">✕</button></div>' +
+    '<div class="bd"><div class="nom"><span class="lab">NOMINAL</span>' + esc(it.nominal || '–') + (tol ? '<small>' + tol + '</small>' : '') + '</div>' +
+    '<div class="det" id="d_' + p + '"><span class="lab">DETECTED</span>' + det + '<div class="res" id="s_' + p + '"></div></div></div>' +
+    '<div class="phc"><div class="ph" id="p_' + p + '"></div></div></div>' +
+    '<div class="ins"><button title="Add a row here" onclick="rowAdd(\'' + p + '\')">＋</button></div>';
+}
+/* ---------- add / edit / remove rows (permanent: changes the template for all future reports) ---------- */
+function reType(){ const ty = $('reT').value; $('reMM').style.display = ty === 'NUMBER' ? 'flex' : 'none'; if (ty === 'PHOTO' && $('reP').value === 'NONE') $('reP').value = 'OPTIONAL'; }
+function rowForm(title, it, onSave){
+  $('reH').textContent = title; $('reD').value = it ? it.desc : ''; $('reT').value = it ? it.type : (T.sample ? 'TEXT' : 'PHOTO'); $('reN').value = it ? it.nominal : '';
+  $('reHint').textContent = T.sample ? 'Only for this sample report.' : 'Saved in the template: every future report gets this change, and the Top/Bottom tab is updated.';
+  $('reMin').value = it ? it.min : ''; $('reMax').value = it ? it.max : ''; $('reP').value = it ? it.photo : 'OPTIONAL'; reType();
+  $('reOL').style.display = it ? 'block' : 'none'; $('reO').max = T.items.length; $('reO').value = it ? it.no : '';
+  $('reS').onclick = async () => {
+    const f = { desc: $('reD').value.trim(), type: $('reT').value, nominal: $('reN').value.trim(), min: $('reMin').value.trim(), max: $('reMax').value.trim(), photo: $('reP').value, to: parseInt($('reO').value, 10) || 0 };
+    if (!f.desc) return toast('Enter a description');
+    if (f.type !== 'NUMBER') { f.min = ''; f.max = ''; }
+    hide('reM'); await onSave(f);
+  };
+  show('reM'); setTimeout(() => $('reD').focus(), 50);
+}
+async function rowsChanged(call, msg){
+  show('pgM'); pg(msg, 0.5);
+  try { const items = await api(call[0], call[1]); T.items = items; dirty(); hide('pgM'); const y = window.scrollY; renderForm(); window.scrollTo(0, y); return true; }
+  catch (e) { hide('pgM'); toast(e.message); return false; }
+}
+function sRowSave(key, after, f){   // sample rows live in this report only (saved with the draft)
+  if (!key) {
+    D.seq = (D.seq || 0) + 1; const pos = 's' + D.seq;
+    const idx = after === '^' ? 0 : after ? T.items.findIndex(i => i.pos === after) + 1 : T.items.length;
+    T.items.splice(idx, 0, { pos: pos, desc: f.desc, nominal: f.nominal, min: f.min, max: f.max, type: f.type, photo: f.photo });
+    D.items[pos] = { value: '', photos: [], video: null };
+  } else {
+    const it = itemOf(key); Object.assign(it, { desc: f.desc, nominal: f.nominal, min: f.min, max: f.max, type: f.type, photo: f.photo });
+    const from = T.items.indexOf(it), to = Math.min(Math.max((f.to || from + 1) - 1, 0), T.items.length - 1);
+    if (to !== from) { T.items.splice(from, 1); T.items.splice(to, 0, it); }
+  }
+  T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items;
+  dirty(); const y = window.scrollY; renderForm(); window.scrollTo(0, y);
+}
+function rowAdd(after){
+  const ttl = after === '^' ? 'Add row at the top' : 'Add row' + (after ? ' below ' + (itemOf(after).no || after) : '');
+  if (T.sample) return rowForm(ttl, null, f => sRowSave('', after, f));
+  rowForm(ttl, null, async f => {   // template: saved for future reports too; a top row is added after row 1 and moved up
+    if (!await rowsChanged(['saveItem', [PW, T.id, '', after === '^' ? (T.items[0] ? T.items[0].pos : '') : after, f]], 'Adding row…')) return;
+    if (after === '^' && T.items.length > 1) { const nw = T.items[1]; if (nw) await rowsChanged(['moveItem', [PW, T.id, nw.pos, 1]], 'Moving row…'); }
+  });
+}
+// ▲ / ▼ on a row: samples move instantly; inspection templates move in the sheet too (all future reports)
+async function rowMove(key, dir){
+  const it = itemOf(key), from = T.items.indexOf(it), to = from + dir;
+  if (!it || to < 0 || to >= T.items.length) return;
+  if (T.sample) {
+    T.items.splice(from, 1); T.items.splice(to, 0, it); T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items; dirty();
+    const r = $('r_' + key), y0 = r ? r.getBoundingClientRect().top : 0; renderForm();
+    const r2 = $('r_' + key); if (r2) window.scrollBy(0, r2.getBoundingClientRect().top - y0);
+    return;
+  }
+  await rowsChanged(['moveItem', [PW, T.id, key, to + 1]], 'Moving row…');
+}
+function rowEdit(key){
+  const it = itemOf(key);
+  if (T.sample) return rowForm('Edit row ' + (it.no || key), it, f => sRowSave(key, '', f));
+  rowForm('Edit row ' + (it.no || key), it, async f => {
+    const same = f.desc === it.desc && f.type === it.type && f.nominal === it.nominal && f.min === it.min && f.max === it.max && f.photo === it.photo;
+    if (!same && !await rowsChanged(['saveItem', [PW, T.id, key, '', f]], 'Saving row…')) return;
+    if (f.to && f.to !== it.no) await rowsChanged(['moveItem', [PW, T.id, key, f.to]], 'Moving row…');
+  });
+}
+async function rowDel(key){
+  const it = itemOf(key);
+  if (T.sample) {
+    if (!await confirmBox('Remove row ' + esc(it.no || key) + '?', '<b>' + esc(it.desc) + '</b> and its photos are removed from this sample report.', [['Cancel','grey',0],['Remove','red',1]])) return;
+    const a = D.items[key]; if (a) { a.photos.forEach(gone); gone(a.video); delete D.items[key]; }
+    T.items.splice(T.items.indexOf(it), 1); T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items;
+    dirty(); const y = window.scrollY; renderForm(); window.scrollTo(0, y); return;
+  }
+  if (!await confirmBox('Remove row ' + esc(it.no || key) + '?', '<b>' + esc(it.desc) + '</b> will be removed from this and all future ' + esc(T.name) + ' reports, and its row is deleted from the ' + esc(T.name) + ' tab. ' +
+    'Values of earlier cages in that row stay in their PDFs and in the LOG.', [['Cancel','grey',0],['Remove','red',1]])) return;
+  const a = D.items[key];
+  if (await rowsChanged(['removeItem', [PW, T.id, key]], 'Removing row…') && a) { a.photos.forEach(gone); gone(a.video); delete D.items[key]; dirty(); }
+}
+const DRW = {};
+function loadDrawing(){
+  const id = T.id; $('drwC').classList.add('hidden'); $('drwAddC').classList.add('hidden'); if (T.sample) return;
+  if (T.order) { $('drwAddC').classList.remove('hidden'); $('drwAddH').textContent = 'No drawing for this part yet'; }
+  const showIt = d => { if (!T || T.id !== id || !d) return; $('drwImg').src = d; $('drBig').src = d; $('drwC').classList.remove('hidden'); $('drwAddH').textContent = 'Replace the drawing'; };
+  if (DRW[id] !== undefined) return showIt(DRW[id]);
+  api('getDrawing', [PW, id]).then(r => { DRW[id] = r ? 'data:' + r.mime + ';base64,' + r.b64 : null; showIt(DRW[id]); }).catch(() => {});
+}
+function drawDrw(){
+  if (!T || !T.sample) return;
+  $('sdrP').innerHTML = D.drw.length ? D.drw.map((e, i) => '<div class="t" onclick="drwView(' + i + ')">' + (e.b ? '<img src="' + url(e.b) + '">' : '<em>saved<br>drawing</em>') +
+    '<span>' + (i + 1) + '</span>' + (e.id ? '<i class="up">✓</i>' : '<i>⏳</i>') + '</div>').join('') : '<div class="hint" style="margin:0">No drawing – that is fine, it is optional.</div>';
+}
+function drwPick(cam){ const i = $(cam ? 'drwCam' : 'drwGal'); i.value = ''; i.click(); }
+async function drwAdd(fl){
+  if (!fl || !fl.length || !D || !T.sample) return; const d = D;
+  PROC++;
+  try { for (const f of fl) { try { d.drw.push({ b: await shrink(f, 0, '', true), id: null }); } catch (e) { toast('Could not read picture: ' + e.message); } } } finally { PROC--; }
+  if (D === d) { drawDrw(); dirty(); pump(); }
+}
+function drwView(i){
+  const e = D.drw[i]; if (!e) return;
+  $('pvImg').src = e.b ? url(e.b) : ''; show('pvM');
+  if (!e.b && e.id && D.rid) api('getFile', [PW, D.rid, e.id, false]).then(r => { if (D && D.drw[i] === e) $('pvImg').src = 'data:' + r.mime + ';base64,' + r.b64; }).catch(() => {});
+  $('pvDel').onclick = () => { gone(D.drw.splice(i, 1)[0]); hide('pvM'); drawDrw(); dirty(); };
+  $('pvRe').onclick = () => { hide('pvM'); gone(D.drw.splice(i, 1)[0]); drawDrw(); dirty(); drwPick(true); };
+  $('pvRt').onclick = async () => { if (!e.b) return toast('Wait until the picture has loaded');
+    PROC++; let b; try { b = await shrink(e.b, 1, '', true); } finally { PROC--; }
+    const n = { b: b, id: null }; gone(e); D.drw[i] = n; $('pvImg').src = url(b); drawDrw(); dirty(); pump(); drwView(i); };
+}
+$('drwCam').onchange = e => drwAdd(e.target.files);
+/* ---- order parts: add / replace the drawing (saved in the template, shown here and printed in the PDF) ---- */
+let SET_TO = null;   // null = drawing of the open part; number = part i in the setup screen
+function setDrwPick(cam){ SET_TO = null; const i = $(cam ? 'setCam' : 'setGal'); i.value = ''; i.click(); }
+async function setDrwFile(fl){
+  const f = fl && fl[0]; if (!f) return;
+  let b; PROC++; try { b = await shrink(f, 0, '', true); } catch (e) { return toast('Could not read picture: ' + e.message); } finally { PROC--; }
+  if (SET_TO !== null) { SU.parts[SET_TO].drw = b; return suDraw(); }
+  if (!T || !T.order) return;
+  const id = T.id; toast('Saving drawing…', true);
+  try { await api('setDrawing', [PW, id, b.type || 'image/jpeg', await b64(b)]); delete DRW[id]; if (T && T.id === id) loadDrawing(); toast('Drawing saved', true); }
+  catch (e) { toast(e.message); }
+}
+$('setCam').onchange = e => setDrwFile(e.target.files);
+$('setGal').onchange = e => setDrwFile(e.target.files);
+
+/* ---- set up an order the first time it is picked ---- */
+const PART_NAMES = { 1: ['Cage'], 2: ['Top Part', 'Bottom Part'], 3: ['Top Part', 'Middle Part', 'Bottom Part'] };
+let SU = null;
+function suOpen(){
+  const o = ORDERS.find(x => x.no === ORD); if (!o) return;
+  SU = { no: o.no, parts: [] };
+  $('suNo').textContent = o.no; $('suInfo').textContent = o.status + (o.qty ? ' · Qty ' + o.qty : '') + '\n' + (o.desc.length > 300 ? o.desc.slice(0, 300) + '…' : o.desc);
+  $('suCust').value = o.customer; $('suRef').value = 'Cage No.'; $('suP').innerHTML = '';
+  [...$('suN').children].forEach(b => b.classList.remove('on', 'ok')); $('suGo').disabled = true;
+  show('suM');
+}
+function suParts(n){
+  const old = SU.parts; SU.parts = PART_NAMES[n].map((nm, i) => old[i] && old.length === n ? old[i] : { name: nm, start: 'STD', drw: null });
+  [...$('suN').children].forEach((b, i) => { b.classList.toggle('on', i === n - 1); b.classList.toggle('ok', i === n - 1); });
+  $('suGo').disabled = false; suDraw();
+}
+function suDraw(){
+  const opts = '<option value="STD">Standard cage list</option><option value="BLANK">Empty (add rows in the inspection)</option>' +
+    TPLS.map(t => '<option value="' + esc(t.id) + '">Copy rows of: ' + esc(t.name) + '</option>').join('');
+  $('suP').innerHTML = SU.parts.map((p, i) => '<div class="card" style="margin-top:10px">' +
+    '<label class="hint" style="display:block">Part ' + (i + 1) + ' name<input value="' + esc(p.name) + '" maxlength="40" style="width:100%" oninput="SU.parts[' + i + '].name=this.value"></label>' +
+    '<label class="hint" style="display:block;margin-top:6px">Starting rows<select style="width:100%" onchange="SU.parts[' + i + '].start=this.value">' + opts.replace('value="' + esc(p.start) + '"', 'value="' + esc(p.start) + '" selected') + '</select></label>' +
+    '<div class="hint" style="margin-top:6px">Drawing (optional – Haroon can add it later)</div>' +
+    (p.drw ? '<img src="' + url(p.drw) + '" style="max-width:100%;max-height:140px;display:block;margin:4px 0;border-radius:6px">' : '') +
+    '<div class="btns" style="margin-top:4px"><button class="green" onclick="SET_TO=' + i + ';$(\'setCam\').value=\'\';$(\'setCam\').click()">📷 Camera</button>' +
+    '<button onclick="SET_TO=' + i + ';$(\'setGal\').value=\'\';$(\'setGal\').click()">🖼 Gallery</button>' +
+    (p.drw ? '<button class="grey" onclick="SU.parts[' + i + '].drw=null;suDraw()">Remove</button>' : '') + '</div></div>').join('');
+}
+async function suCreate(){
+  if (!SU || !SU.parts.length) return toast('Choose 1, 2 or 3 parts');
+  const names = SU.parts.map(p => p.name.trim());
+  if (names.some(n => !n)) return toast('Give every part a name');
+  const ok = await confirmBox('Create inspection tabs?', 'Order <b>' + esc(SU.no) + '</b> – ' + names.map(esc).join(', ') + '.<br>A project sheet is made and linked in Order Status. This cannot be undone from the app.', [['Cancel','grey',0],['Create','green',1]]);
+  if (!ok) return;
+  const b = $('suGo'); b.disabled = true; b.textContent = 'Creating…';
+  try {
+    const parts = [];
+    for (const p of SU.parts) parts.push({ name: p.name.trim(), start: p.start, drawing: p.drw ? { mime: p.drw.type || 'image/jpeg', b64: await b64(p.drw) } : null });
+    await api('setupOrder', [PW, { order: SU.no, customer: $('suCust').value.trim(), refLabel: $('suRef').value.trim() || 'Cage No.', parts: parts }]);
+    hide('suM'); toast('Order ' + SU.no + ' is ready', true); await loadTpls();
+  } catch (e) { toast(e.message); } finally { b.disabled = false; b.textContent = 'Create'; }
+}
+$('drwGal').onchange = e => drwAdd(e.target.files);
+function setV(pos, v){ D.items[pos].value = v; D.items[pos].ai = false; paintRes(pos); dirty(); }
+function setOk(pos, v){ D.items[pos].value = D.items[pos].value === v ? '' : v; paintRes(pos); dirty(); }
+function itemOf(pos){ return T.items.find(i => i.pos === pos); }
+function num(v){ const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+function check(it, v){
+  v = String(v || '').trim();
+  if (it.type === 'OKNG') return v === 'NG' ? 'NG' : v ? 'OK' : '';
+  if (it.type !== 'NUMBER') return '';
+  const n = num(v); if (n === null) return '';
+  const mn = num(it.min), mx = num(it.max);
+  return (mn !== null && n < mn) || (mx !== null && n > mx) ? 'NG' : 'OK';
+}
+function paintRes(pos){
+  const it = itemOf(pos), v = D.items[pos].value, r = check(it, v), d = $('d_' + pos);
+  d.classList.toggle('ok', r === 'OK'); d.classList.toggle('ng', r === 'NG');
+  $('s_' + pos).textContent = (r === 'NG' ? '✗ OUT OF TOLERANCE' : r === 'OK' && it.type === 'NUMBER' ? '✓ OK' : '') +
+    (D.items[pos].ai && String(v || '').trim() ? (r ? ' · ' : '') + '🤖 AI read – check' : '');
+  if (it.type === 'OKNG') d.querySelectorAll('.okng button').forEach(b => b.classList.toggle('on', b.textContent === v));
+  count();
+}
+function missing(){
+  return T.items.filter(it => {
+    const a = D.items[it.pos];
+    const noVal = it.type !== 'VIDEO' && it.type !== 'PHOTO' && !String(a.value || '').trim();
+    const noPh = (it.photo === 'REQUIRED' || it.type === 'PHOTO') && !a.photos.length;
+    const noVid = it.type === 'VIDEO' && !a.video;
+    return noVal || noPh || noVid;
+  });
+}
+function count(){
+  if (!T) return;
+  const m = missing(), ng = T.items.filter(it => check(it, D.items[it.pos].value) === 'NG').length;
+  T.items.forEach(it => { const r = $('r_' + it.pos), a = D.items[it.pos], k = $('k_' + it.pos); if (r) r.classList.toggle('miss', m.indexOf(it) >= 0);
+    if (k) k.textContent = m.indexOf(it) < 0 && (String(a.value || '').trim() || a.photos.length || a.video) ? (check(it, a.value) === 'NG' ? '⛔' : '✅') : ''; });
+  const all = files(), wait = all.filter(f => !f.e.id).length;
+  $('cnt').innerHTML = (T.items.length - m.length) + ' / ' + T.items.length + ' done' + (ng ? ' · <b style="color:#C62828">' + ng + ' NG</b>' : '') +
+    (all.length ? ' · ' + (wait ? '⏳ ' + wait + ' to upload' : '✓ ' + all.length + ' uploaded') : '');
+}
+
+/* ---------- photos ---------- */
+let PH_POS = null, PH_REPLACE = -1;
+function drawPh(pos){
+  const it = itemOf(pos), a = D.items[pos], p = esc(pos);
+  const bd = e => e.id ? '<i class="up">✓</i>' : '<i>⏳</i>';
+  let h = a.photos.map((e, i) => '<div class="t" onclick="pv(\'' + p + '\',' + i + ')">' + (e.b ? '<img src="' + url(e.b) + '">' : '<em>loading…</em>') + '<span>' + (i+1) + '</span>' + bd(e) + '</div>').join('');
+  if (it.type === 'VIDEO') h += a.video ? '<div class="t" onclick="vp(\'' + p + '\')">' + (a.video.b ? '<video src="' + url(a.video.b) + '#t=0.5" muted playsinline></video>' : '<em>🎥<br>saved video</em>') + '<span>▶ video</span>' + bd(a.video) + '</div>'
+                                       : '<div class="addb vid" onclick="vrOpen(\'' + p + '\')"><b>🎥</b>Record video</div>';
+  if (it.photo !== 'NONE') h += '<div class="addb" onclick="phSrc(\'' + p + '\')"><b>📷</b>Photo<small>or drop here</small></div>';   // phone asks: Camera or Gallery; computer: drag & drop
+  $('p_' + pos).innerHTML = h;
+}
+const URLS = new WeakMap();
+function url(b){ if (!URLS.has(b)) URLS.set(b, URL.createObjectURL(b)); return URLS.get(b); }
+function phSrc(pos){ PH_POS = pos; PH_REPLACE = -1; show('srcM'); }   // Android hides the camera when one button offers both
+function cam(pos, replace){ PH_POS = pos; PH_REPLACE = replace; $('camIn').value = ''; $('camIn').click(); }
+function gal(pos){ PH_POS = pos; PH_REPLACE = -1; $('galIn').value = ''; $('galIn').click(); }
+/* drag & drop photos (or the welding video) onto a row's photo cell */
+['dragover', 'drop'].forEach(ev => window.addEventListener(ev, e => e.preventDefault()));   // never open a dropped file in the browser
+$('rows').addEventListener('dragover', e => { const c = e.target.closest('.phc'); if (!c) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; c.classList.add('drop'); });
+$('rows').addEventListener('dragleave', e => { const c = e.target.closest('.phc'); if (c && !c.contains(e.relatedTarget)) c.classList.remove('drop'); });
+$('rows').addEventListener('drop', e => {
+  const c = e.target.closest('.phc'); if (!c || !D) return; e.preventDefault(); c.classList.remove('drop');
+  const pos = c.querySelector('.ph').id.slice(2), it = itemOf(pos), fs = Array.from(e.dataTransfer.files || []);
+  const imgs = fs.filter(f => /^image\//.test(f.type)), vid = fs.find(f => /^video\//.test(f.type));
+  if (vid && it.type === 'VIDEO') {
+    if (vid.size > 30 * 1048576) toast('Video is ' + (vid.size / 1048576).toFixed(0) + ' MB – too big (max 30 MB)');
+    else { gone(D.items[pos].video); D.items[pos].video = { b: vid, id: null }; drawPh(pos); count(); dirty(); pump(); }
+  }
+  if (imgs.length && it.photo !== 'NONE') { PH_POS = pos; PH_REPLACE = -1; addPhotos(imgs); }
+  else if (!vid || it.type !== 'VIDEO') toast('Drop photos (JPG / PNG)' + (it.type === 'VIDEO' ? ' or a video' : '') + ' here');
+});
+$('camIn').onchange = async e => {
+  const rep = PH_REPLACE, n = e.target.files ? e.target.files.length : 0;
+  await addPhotos(e.target.files);
+  if (n && rep < 0 && D && D.items[PH_POS]) { $('moreH').textContent = 'Photo ' + D.items[PH_POS].photos.length + ' added'; show('moreM'); }
+};
+$('galIn').onchange = e => addPhotos(e.target.files);
+let PROC = 0;   // photos still being resized/stamped
+async function addPhotos(files){
+  if (!files || !files.length || !D) return;
+  const pos = PH_POS, a = D.items[pos];
+  PROC++;
+  try { for (const f of files) {
+    try {
+      const txt = stampText(), b = await shrink(f, 0, txt), e = { b: b, id: null };
+      ORIG.set(e, { f: f, r: 0, txt: txt });   // original kept (this session) so Rotate re-makes the photo with an upright date stamp
+      if (PH_REPLACE >= 0) { gone(a.photos[PH_REPLACE]); a.photos[PH_REPLACE] = e; PH_REPLACE = -1; } else a.photos.push(e);
+    } catch (e) { toast('Could not read photo: ' + e.message); }
+  } } finally { PROC--; }
+  if (D && D.items[pos] === a) { drawPh(pos); count(); dirty(); pump(); }
+  const it = itemOf(pos), last = a.photos[a.photos.length - 1];
+  if (it && (it.type === 'NUMBER' || it.type === 'TEXT') && !String(a.value || '').trim() && last && last.b) aiRead(pos, a, last.b);
+}
+/* AI reads the caliper / tape in the photo and fills an EMPTY detected box (never overwrites what was typed) */
+let AIOFF = false;
+const AI_API = 'https://script.google.com/macros/s/AKfycbyVPC3VXQXhbW89bu8CsoX6TVLsGlfdFsb6hiDBAkdbwfJMY3l52yVDEpwOTBoTWqYB/exec';   // Stock Check server holds the Gemini key
+async function aiRead(pos, a, blob){
+  if (AIOFF || !D || D.items[pos] !== a) return;
+  const it = itemOf(pos), s = $('s_' + pos); if (s) s.textContent = '🤖 reading the photo…';
+  let r = null;
+  try {
+    const res = await fetch(AI_API, { method: 'POST', body: JSON.stringify({ action: 'qcread', qcpw: PW, b64: await b64(blob), mime: 'image/jpeg', desc: it.desc, nominal: it.nominal }) });
+    r = await res.json();
+    if (r && r.error) { if (/unknown/i.test(r.error)) AIOFF = true; r = { value: '' }; }
+  } catch (e) { r = { value: '' }; }
+  if (r && r.off) AIOFF = true;
+  if (!D || D.items[pos] !== a || !$('d_' + pos)) return;
+  if (r && r.value && !String(a.value || '').trim()) {
+    a.value = r.value; a.ai = true;
+    const inp = $('d_' + pos).querySelector('input'); if (inp) inp.value = r.value;
+    dirty();
+  }
+  paintRes(pos);
+  if (r && !r.value && !r.off && s && !String(a.value || '').trim()) s.textContent = '🤖 could not read it – type the value';
+}
+// resize to max 1600 px, stamp date/time bottom-right (like the camera stamp in the reports), JPEG
+const ORIG = new WeakMap();
+// rot = extra quarter turns clockwise chosen by the operator; txt = date stamp ('' = no new stamp)
+async function shrink(file, rot, txt, noAuto){
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) { src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('not an image')); i.src = URL.createObjectURL(file); }); }
+  const W0 = src.width, H0 = src.height, k = Math.min(1, 1600 / Math.max(W0, H0));
+  const q = ((!noAuto && H0 > W0 ? 3 : 0) + (rot || 0)) % 4;   // upright photo → turned to landscape (what the PDF shows)
+  const w = Math.round(W0 * k), h = Math.round(H0 * k), W = q % 2 ? h : w, H = q % 2 ? w : h, c = document.createElement('canvas');
+  c.width = W; c.height = H; const g = c.getContext('2d');
+  g.save(); if (q === 1) g.translate(W, 0); else if (q === 2) g.translate(W, H); else if (q === 3) g.translate(0, H);
+  g.rotate(q * Math.PI / 2); g.drawImage(src, 0, 0, w, h); g.restore();
+  if (txt === undefined) txt = stampText();
+  if (!txt) return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+  const fs = Math.max(16, Math.round(Math.min(W, H) * 0.04));
+  g.font = 'bold ' + fs + 'px Arial'; g.textAlign = 'right'; g.textBaseline = 'bottom';
+  g.lineWidth = Math.max(3, fs / 6); g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(txt, W - fs*0.6, H - fs*0.5);
+  g.fillStyle = '#FFB300'; g.fillText(txt, W - fs*0.6, H - fs*0.5);
+  return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.78));
+}
+function pv(pos, i){
+  const e = D.items[pos].photos[i];
+  $('pvImg').src = e.b ? url(e.b) : ''; show('pvM');
+  if (e.old && D.rid) api('getFile', [PW, D.rid, e.id, false]).then(r => { if (D && D.items[pos].photos[i] === e) $('pvImg').src = 'data:' + r.mime + ';base64,' + r.b64; }).catch(() => {});
+  $('pvDel').onclick = () => { gone(D.items[pos].photos.splice(i, 1)[0]); hide('pvM'); drawPh(pos); count(); dirty(); };
+  $('pvRe').onclick = () => { hide('pvM'); cam(pos, i); };
+  $('pvRt').onclick = async () => {   // turn 90° clockwise; the old copy in Drive is replaced
+    const a = D.items[pos], cur = a.photos[i]; if (!cur || !cur.b) return toast('Wait until the photo has loaded');
+    const o = ORIG.get(cur), r = o ? (o.r + 1) % 4 : 1;
+    PROC++; let b;
+    try { b = o ? await shrink(o.f, r, o.txt) : await shrink(cur.b, 1, '', true); } catch (e) { PROC--; return toast('Could not rotate: ' + e.message); }
+    PROC--;
+    const n = { b: b, id: null }; if (o) ORIG.set(n, { f: o.f, r: r, txt: o.txt });
+    gone(cur); a.photos[i] = n; $('pvImg').src = url(b); drawPh(pos); count(); dirty(); pump(); pv(pos, i);
+  };
+}
+
+/* ---------- video (in-app recorder, 720p, max 30 s, ~2 Mbps ≈ 8 MB) ---------- */
+let VR = { pos:null, stream:null, rec:null, chunks:[], t0:0, iv:null };
+async function vrOpen(pos){
+  VR.pos = pos; $('vrGo').textContent = '● Start'; $('vrGo').disabled = false; $('recT').textContent = '0:00 / 0:30'; show('vrM');
+  try {
+    VR.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    $('vrLive').srcObject = VR.stream;
+  } catch (e) { $('vrHint').textContent = 'Camera not available here (' + e.message + '). Use "Choose video file" instead.'; $('vrGo').disabled = true; }
+}
+$('vrGo').onclick = () => { if (VR.rec && VR.rec.state === 'recording') VR.rec.stop(); else vrStart(); };
+function vrStart(){
+  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
+  const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  VR.chunks = [];
+  VR.rec = new MediaRecorder(VR.stream, mime ? { mimeType: mime, videoBitsPerSecond: 2000000 } : { videoBitsPerSecond: 2000000 });
+  VR.rec.ondataavailable = e => { if (e.data.size) VR.chunks.push(e.data); };
+  VR.rec.onstop = () => {
+    clearInterval(VR.iv);
+    const b = new Blob(VR.chunks, { type: (VR.rec.mimeType || 'video/webm').split(';')[0] });
+    gone(D.items[VR.pos].video); D.items[VR.pos].video = { b: b, id: null }; vrClose(); drawPh(VR.pos); count(); dirty(); pump();
+    toast('Video saved (' + (b.size / 1048576).toFixed(1) + ' MB)', true);
+  };
+  VR.rec.start(1000); VR.t0 = Date.now(); $('vrGo').textContent = '■ Stop';
+  VR.iv = setInterval(() => { const s = Math.floor((Date.now() - VR.t0) / 1000); $('recT').textContent = '0:' + String(s).padStart(2,'0') + ' / 0:30'; if (s >= 30) VR.rec.stop(); }, 250);
+}
+function vrClose(){ clearInterval(VR.iv); if (VR.stream) VR.stream.getTracks().forEach(t => t.stop()); VR.stream = null; $('vrLive').srcObject = null; hide('vrM'); }
+$('vrFile').onclick = () => { $('vidIn').value = ''; $('vidIn').click(); };
+$('vidIn').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 30 * 1048576) return toast('Video is ' + (f.size/1048576).toFixed(0) + ' MB – too big (max 30 MB). Record a shorter one with the in-app recorder.');
+  gone(D.items[VR.pos].video); D.items[VR.pos].video = { b: f, id: null }; vrClose(); drawPh(VR.pos); count(); dirty(); pump();
+};
+async function vp(pos){
+  const v = D.items[pos].video;
+  if (!v.b) {   // video of an opened report: it stays in Drive
+    const a = await confirmBox('Saved video', 'This video is already saved in the report folder.', [['Close','grey',0],['Open','pri','open'],['Record again','grey','re'],['Delete','red','del']]);
+    if (a === 'open') window.open('https://drive.google.com/file/d/' + v.id + '/view', '_blank');
+    if (a === 're') vrOpen(pos);
+    if (a === 'del') { gone(v); D.items[pos].video = null; drawPh(pos); count(); dirty(); }
+    return;
+  }
+  $('vpV').src = url(v.b); show('vpM');
+  $('vpDel').onclick = () => { gone(D.items[pos].video); D.items[pos].video = null; $('vpV').pause(); hide('vpM'); drawPh(pos); count(); dirty(); };
+  $('vpRe').onclick = () => { $('vpV').pause(); hide('vpM'); vrOpen(pos); };
+}
+
+/* ---------- draft (kept on the tablet until submitted) ---------- */
+let DB;
+let STORE_OK = true, DBFAIL = 0;
+function db(){
+  if (DBFAIL && Date.now() - DBFAIL < 60000) return Promise.reject(new Error('storage unavailable'));   // don't wait again for a minute
+  return DB || (DB = new Promise((res, rej) => {
+  const r = indexedDB.open('wmqc_test', 2), tm = setTimeout(() => rej(new Error('storage blocked (app open twice?)')), 4000);
+  r.onupgradeneeded = () => { const x = r.result; ['drafts', 'outbox'].forEach(n => { if (!x.objectStoreNames.contains(n)) x.createObjectStore(n); }); };
+  r.onblocked = () => toast('Close the other WORKMEC QC window / tab, then reopen the app');
+  r.onsuccess = () => { clearTimeout(tm); r.result.onversionchange = () => r.result.close(); res(r.result); };   // a newer version can always open it
+  r.onerror = () => { clearTimeout(tm); rej(r.error); };
+}).catch(e => { DB = null; DBFAIL = Date.now(); throw e; })); }
+function tx(mode, f, st){ st = st || 'drafts'; return db().then(d => new Promise((res, rej) => { const t = d.transaction(st, mode), q = f(t.objectStore(st)); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('aborted')); }))
+  .catch(e => { if (STORE_OK) { STORE_OK = false; logErr('storage', e); } return null; }); }
+// outbox: kept in memory as well, so a report is still sent while the app is open even if the phone's storage fails
+const MEMQ = new Map();
+const obAll = async () => { const r = await tx('readonly', s => s.getAll(), 'outbox'); const m = new Map((r || []).map(q => [q.qid, q])); MEMQ.forEach((q, k) => m.set(k, q)); return Array.from(m.values()); };
+const obPut = v => { MEMQ.set(v.qid, v); return tx('readwrite', s => s.put(v, v.qid), 'outbox'); };
+const obDel = k => { MEMQ.delete(k); return tx('readwrite', s => s.delete(k), 'outbox'); };
+const dbGet = k => tx('readonly', s => s.get(k));
+const dbPut = (k, v) => tx('readwrite', s => s.put(v, k));
+const dbDel = k => tx('readwrite', s => s.delete(k));
+const dbKeys = () => tx('readonly', s => s.getAllKeys()).then(r => r || []);
+let dt;
+function dirty(){
+  if (!D) return;
+  D.ref = $('fRef').value.trim(); D.date = $('fDate').value; D.notes = $('fNotes').value;
+  if (T.sample) D.cover = { title: $('cTitle').value.trim(), customer: $('cCust').value.trim(), custRef: $('cRef').value.trim(), wkmRef: $('cWkm').value.trim() };
+  clearTimeout(dt); const id = T.id, snap = D; dt = setTimeout(() => dbPut(id, snap), 600);
+}
+async function clearForm(){
+  if (await confirmBox('Clear this report?', 'All values, photos and the video on this screen will be removed.', [['Cancel','grey',0],['Clear','red',1]])) {
+    if (D.rid) api('discardReport', [PW, D.rid]).catch(() => {});
+    await dbDel(T.id); const t = T; D = null; reopenT(t);
+  }
+}
+
+/* ---------- background upload ----------
+ * As soon as the cage number is typed the report folder (with its Pictures folder) is created in Drive,
+ * and every photo / the video is uploaded in the background while the supervisor carries on.
+ * Submit then only has to upload whatever is left and make the PDF. */
+function b64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); }); }
+async function retry(f, n){ for (let i = 0; ; i++) { try { return await f(); } catch (e) { if (i >= (n || 2) || /expired|password|not found/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 1500 * (i + 1))); } } }
+function pg(t, f){ $('pgT').textContent = t; $('pgBar').style.width = Math.round(f * 100) + '%'; }
+function files(){   // every photo / video still on the form, in item order
+  const L = []; if (!T || !D) return L;
+  T.items.forEach(it => { const a = D.items[it.pos];
+    a.photos.forEach(e => L.push({ pos: it.pos, e: e, name: 'Pos ' + it.pos + ' - photo.jpg' }));
+    const vt = a.video && a.video.b ? a.video.b.type : '';
+    if (a.video) L.push({ pos: it.pos, e: a.video, name: 'Pos ' + it.pos + ' - video.' + (/mp4/.test(vt) ? 'mp4' : /quicktime/.test(vt) ? 'mov' : 'webm') });
+  });
+  if (T.sample) (D.drw || []).forEach((e, i) => L.push({ pos: '__drw', e: e, name: 'Drawing - ' + (i + 1) + '.jpg' }));
+  return L;
+}
+let STARTING = null, PUMP = null, SUBMITTING = false, rt, rs;
+function refSoon(){ clearTimeout(rs); rs = setTimeout(refSet, 1500); }
+// create the report folder once (asks if this cage number already has a report)
+function refSet(interactive){
+  if (D && T && D.rid) return refRename(interactive);
+  if (!D || !T || !$('fRef').value.trim()) return Promise.resolve(D && D.rid);
+  if (STARTING) return STARTING;
+  dirty(); const d = D, t = T;
+  STARTING = (async () => {
+    try { const r = await api('startReport', [PW, t.id, d.ref, false]); d.rid = r.rid; d.fref = d.ref; if (r.resumed) resumeFiles(d, r.items); }
+    catch (e) {
+      if (e.message !== 'DUPLICATE') { if (interactive) throw e; return null; }
+      const a = await dupAsk(t, d.ref);
+      if (a === 'open') { if (D === d) await openExisting(d.ref); if (interactive) throw new Error('CANCEL'); return null; }
+      if (a !== 'new') { if (D === d) { $('fRef').value = ''; $('fRef').focus(); dirty(); } if (interactive) throw new Error('CANCEL'); return null; }
+      d.rid = (await api('startReport', [PW, t.id, d.ref, true])).rid; d.fref = d.ref;
+    }
+    if (D === d) { dirty(); pump(); }
+    return d.rid;
+  })().finally(() => { STARTING = null; });
+  return STARTING;
+}
+// cage number corrected after the folder was made: rename the folder in Drive
+function refRename(interactive){
+  dirty(); const d = D, t = T;
+  if (!d.ref || d.ref === d.fref) return Promise.resolve(d.rid);
+  if (STARTING) return STARTING;
+  STARTING = (async () => {
+    try { await api('renameReport', [PW, d.rid, d.ref, false]); }
+    catch (e) {
+      if (e.message !== 'DUPLICATE') { if (interactive) throw e; return d.rid; }
+      const a = await dupAsk(t, d.ref);
+      if (a === 'open') {
+        if (D === d) { api('discardReport', [PW, d.rid]).catch(() => {}); await openExisting(d.ref); }   // unfinished draft folder removed (or, if it was an edit, only its new uploads)
+        if (interactive) throw new Error('CANCEL'); return d.rid;
+      }
+      if (a !== 'new') { if (D === d) { $('fRef').value = d.fref || ''; $('fRef').focus(); dirty(); } if (interactive) throw new Error('CANCEL'); return d.rid; }
+      await api('renameReport', [PW, d.rid, d.ref, true]);
+    }
+    d.fref = d.ref; if (D === d) dirty();
+    return d.rid;
+  })().finally(() => { STARTING = null; });
+  return STARTING;
+}
+// photos already uploaded to this cage's unfinished folder are put back into the form (not uploaded again)
+function resumeFiles(d, items){
+  let n = 0; const have = {};
+  Object.keys(d.items).forEach(k => { const a = d.items[k]; a.photos.forEach(e => { if (e.id) have[e.id] = 1; }); if (a.video && a.video.id) have[a.video.id] = 1; });
+  Object.keys(items || {}).forEach(k => { const a = d.items[k], f = items[k]; if (!a) return;
+    f.photos.forEach(id => { if (!have[id]) { a.photos.push({ b: null, id: id, old: 1 }); n++; } });
+    if (f.video && !a.video && !have[f.video]) { a.video = { b: null, id: f.video, old: 1 }; n++; } });
+  if (!n || D !== d) return;
+  T.items.forEach(it => drawPh(it.pos)); count(); dirty(); thumbs();
+  toast(T.refLabel + ' ' + d.ref + ' was started before – its ' + n + ' uploaded photo(s) are back in the form. Fill in the values and submit.', true);
+}
+function dupAsk(t, ref){
+  return confirmBox('Already submitted', t.refLabel + ' <b>' + esc(ref) + '</b> already has a ' + esc(t.name) + ' report.<br>Open it to check or change its details, or make a separate new report?',
+    [['Change number','grey',0],['New report','grey','new'],['Open it','green','open']]);
+}
+// load a submitted report into the form; submitting it again updates the same PDF / sheet column
+async function openExisting(ref){
+  const t = T; show('pgM'); pg('Opening ' + t.refLabel + ' ' + ref + '…', 0.3);
+  try {
+    const r = await api('loadReport', [PW, t.id, ref]);
+    if (T !== t) return;
+    const dd = String(r.date).split('-'), items = {};
+    Object.keys(r.items).forEach(p => { const a = r.items[p];
+      items[p] = { value: a.value, photos: a.photos.map(id => ({ b: null, id: id, old: 1 })), video: a.video ? { b: null, id: a.video, old: 1 } : null }; });
+    D = { ref: r.ref, fref: r.ref, rid: r.rid, date: dd.length === 3 ? dd[2] + '-' + dd[1] + '-' + dd[0] : isoToday(), notes: r.notes || '', items: items,
+          edit: { ref: r.ref, at: r.at, by: r.by, rev: r.rev || 0 } };
+    if (t.sample) { D.rows = (r.rows || []).map(i => ({ pos: i.pos, no: i.no, desc: i.desc, nominal: i.nominal, min: i.min, max: i.max, type: i.type, photo: 'OPTIONAL' }));
+      D.cover = r.cover || {}; D.drw = (r.drawings || []).map(id => ({ b: null, id: id, old: 1 }));
+      D.seq = D.rows.reduce((m, i) => Math.max(m, parseInt(String(i.pos).slice(1), 10) || 0), 0); T.items = D.rows; }
+    await dbPut(t.id, D); hide('pgM'); renderForm();
+  } catch (e) { hide('pgM'); toast(e.message); }
+}
+let TH = null;
+function thumbs(){
+  if (TH || !D || !D.rid) return;
+  const d = D;
+  TH = (async () => {
+    for (;;) {
+      if (D !== d) return;
+      const f = files().find(x => x.e.old && !x.e.b && !x.e.noth && !/video/.test(x.name)); if (!f) return;
+      try { const r = await api('getFile', [PW, d.rid, f.e.id, true]); f.e.b = await (await fetch('data:' + r.mime + ';base64,' + r.b64)).blob(); }
+      catch (e) { f.e.noth = 1; }
+      if (D === d) { if (f.pos === '__drw') drawDrw(); else drawPh(f.pos); dirty(); }
+    }
+  })().finally(() => { TH = null; });
+}
+// photo / video removed in the app → removed from Drive straight away
+function gone(e){ if (e && e.id && D && D.rid) api('deleteFile', [PW, D.rid, e.id]).catch(() => {}); }
+async function upOne(f, rid){
+  const data = await b64(f.e.b);
+  f.e.id = await api('uploadFile', [PW, rid, f.name, f.e.b.type || 'application/octet-stream', data]);
+  if (D && D.rid === rid && !files().some(x => x.e === f.e)) api('deleteFile', [PW, rid, f.e.id]).catch(() => {});   // deleted while it was uploading
+}
+function pump(){
+  if (PUMP || SUBMITTING || !D) return PUMP;
+  if (!D.rid) { if ($('fRef').value.trim()) refSet(); return null; }
+  const d = D, t = T;
+  PUMP = (async () => {
+    for (;;) {
+      if (SUBMITTING || D !== d) return;
+      const f = files().find(x => !x.e.id); if (!f) return;
+      try { await upOne(f, d.rid); }
+      catch (e) { clearTimeout(rt); rt = setTimeout(pump, 15000); return; }   // offline etc. – try again later
+      if (D === d) { if (f.pos === '__drw') drawDrw(); else drawPh(f.pos); count(); dirty(); }
+    }
+  })().finally(() => { PUMP = null; });
+  return PUMP;
+}
+window.addEventListener('online', () => pump());
+
+/* ---------- submit: upload what is left → build PDF ---------- */
+let SUBBUSY = false;   // a double tap on Submit must not queue the same report twice
+async function submitR(){ if (SUBBUSY) return; SUBBUSY = true; const b = $('subB'), t = b.textContent; b.disabled = true; b.textContent = 'Submitting…';
+  try { await submitR_(); } finally { SUBBUSY = false; b.disabled = false; b.textContent = t; } }
+async function submitR_(){
+  dirty();
+  if (!D.ref) { $('fRef').focus(); return toast(T.sample ? 'Enter a sample name / no.' : 'Enter ' + T.refLabel); }
+  if (T.sample) {   // standard rows that were not used are left out of the report
+    const used = it => { const a = D.items[it.pos]; return String(a.value || '').trim() || a.photos.length || a.video; };
+    const empty = T.items.filter(it => !used(it));
+    if (empty.length === T.items.length) return toast('Fill in at least one row first');
+    if (empty.length && !await confirmBox(empty.length + ' row(s) not used', 'These rows have no value, photo or video and will be left out of the PDF:<br><b>' + empty.map(i => esc(i.desc)).join(', ') + '</b>', [['Go back','grey',0],['Continue','green',1]])) return;
+    if (empty.length) { empty.forEach(it => { delete D.items[it.pos]; T.items.splice(T.items.indexOf(it), 1); }); T.items.forEach((x, i) => x.no = i + 1); D.rows = T.items; dirty(); renderForm(); }
+  }
+  const nv = T.sample ? [] : T.items.filter(it => it.type === 'VIDEO' && !D.items[it.pos].video);
+  if (nv.length) { $('r_' + nv[0].pos).scrollIntoView({ block: 'center' });
+    return confirmBox('Video missing', 'Record the video for <b>' + nv.map(i => esc(i.desc)).join(', ') + '</b> before submitting.<br>Without it there is no video link in the sheet or the PDF.', [['OK','pri',0]]); }
+  const m = T.sample ? [] : missing();
+  if (m.length) {
+    const go = await confirmBox(m.length + ' item(s) not complete', 'Not filled: <b>' + m.map(i => esc(i.pos)).join(', ') + '</b> (marked in orange).<br>Submit anyway?', [['Go back','grey',0],['Submit anyway','red',1]]);
+    if (!go) return;
+  }
+  const ng = T.items.filter(it => check(it, D.items[it.pos].value) === 'NG');
+  if (ng.length && !await confirmBox('Out of tolerance', 'Item(s) <b>' + ng.map(i => esc(i.pos)).join(', ') + '</b> are NG. The report will show NEGATIVE RESULT.', [['Go back','grey',0],['Submit','red',1]])) return;
+
+  if (PROC) { show('pgM'); pg('Preparing photos…', 0.5); while (PROC) await new Promise(r => setTimeout(r, 150)); hide('pgM'); dirty(); }
+  // make sure the folder exists / has the right number (one quick call; asks if the number is already used)
+  try { if (!D.rid || D.ref !== D.fref) { show('pgM'); pg('Preparing report folder…', 0.1); hide('pgM'); await refSet(true); } }
+  catch (e) { hide('pgM'); if (e.message !== 'CANCEL') confirmBox('Not submitted', esc(e.message) + '<br><br>Nothing is lost – check the internet and press Submit again.', [['OK','pri',0]]); return; }
+  if (!D.rid) return toast('Report folder could not be created – check the internet and press Submit again');
+
+  // hand the report to the background sender and give the operator a fresh form
+  const q = { qid: Date.now() + '-' + Math.random().toString(36).slice(2, 7), tpl: T.id, tname: T.name, label: T.refLabel, pos: T.items.map(i => i.pos),
+              d: D, status: 'waiting', err: '', at: Date.now() };
+  if (PUMP) { SUBMITTING = true; show('pgM'); pg('Saving…', 0.8); await PUMP; hide('pgM'); }   // only the photo uploading right now finishes (not sent twice); the rest go with the background sender
+  SUBMITTING = false;
+  await obPut(q);
+  const stored = await tx('readonly', s => s.get(q.qid), 'outbox');
+  if (!stored) await confirmBox('Keep the app open', 'This phone could not save the report to its storage, so it is being sent <b>only while the app stays open</b>.<br>Wait until 📤 Status shows it as submitted before closing the app.', [['OK','pri',0]]);
+  await dbDel(T.id);
+  const t0 = T; D = null;
+  toast('📤 ' + q.label + ' ' + q.d.ref + ' is being submitted in the background – start the next inspection', true);
+  await reopenT(t0);
+  sendQ();
+}
+
+/* ---------- background sender (outbox) ----------
+ * Each submitted report: upload whatever photos/video are left → make the PDF → write the sheet.
+ * Runs while the app is open on any screen; after a restart it carries on by itself. */
+let SENDQ = null, sqT, OB = [];
+let DONE = []; try { DONE = JSON.parse(localStorage.getItem('qcDone_t') || '[]'); } catch (e) {}   // last 30 finished reports, kept on this tablet
+function qFiles(q){
+  const L = [];
+  q.pos.forEach(p => { const a = q.d.items[p]; if (!a) return;
+    a.photos.forEach(e => L.push({ pos: p, e: e, name: 'Pos ' + p + ' - photo.jpg' }));
+    const vt = a.video && a.video.b ? a.video.b.type : '';
+    if (a.video) L.push({ pos: p, e: a.video, name: 'Pos ' + p + ' - video.' + (/mp4/.test(vt) ? 'mp4' : /quicktime/.test(vt) ? 'mov' : 'webm') });
+  });
+  (q.d.drw || []).forEach((e, i) => L.push({ pos: '__drw', e: e, name: 'Drawing - ' + (i + 1) + '.jpg' }));
+  return L;
+}
+async function obRefresh(){
+  OB = await obAll(); OB.sort((a, b) => a.at - b.at);
+  const n = OB.length, bad = OB.filter(q => q.status === 'error').length;
+  $('obN').textContent = n ? n + ' sending' + (bad ? ' ⚠' : '') : 'Status';
+  $('obB').style.background = bad ? '#C62828' : n ? '' : 'rgba(46,125,50,.6)';
+  if ($('obM').style.display === 'flex') obDraw();
+}
+function obDraw(){
+  const row = q => { const f = qFiles(q), up = f.filter(x => x.e.id).length;
+    return '<div class="obi"><b>' + esc(q.label + ' ' + q.d.ref) + '</b> – ' + esc(q.tname) + (q.d.edit ? ' (update)' : '') + '<br>' +
+      (q.status === 'error' ? '<span style="color:#C62828">⚠ ' + esc(q.err) + '</span>' : q.status === 'sending' ? '⏳ ' + esc(q.step || 'sending…') : '⏳ waiting') +
+      ' · ' + up + '/' + f.length + ' files uploaded' +
+      (q.status === 'error' ? '<div class="btns"><button class="grey" onclick="obBack(\'' + q.qid + '\')">Open in form</button><button onclick="obRetry(\'' + q.qid + '\')">Try again (upload + PDF)</button></div>'
+       : q.status === 'waiting' && !SENDQ ? '<div class="btns"><button onclick="sendQ()">Send now</button></div>' : '') + '</div>'; };
+  $('obL').innerHTML = (OB.length ? OB.map(row).join('') : '<div class="hint">Nothing waiting – all reports are sent.</div>') +
+    (DONE.length ? '<div class="hint" style="margin-top:12px"><b>Recently submitted</b></div>' : '') +
+    DONE.slice().reverse().map(r => '<div class="obi">✓ <b>' + esc(r.name) + '</b>' + (r.tname ? ' – ' + esc(r.tname) : '') + (r.at ? ' · ' + esc(r.at) : '') + '<br><span style="color:' + (r.ng ? '#C62828' : '#2E7D32') + '">' + esc(r.result) + '</span>' +
+      '<div class="btns"><button class="green" onclick="window.open(\'' + esc(r.pdf) + '\',\'_blank\')">Open PDF</button>' +
+      (r.rid ? '<button onclick="pdfGet(\'' + esc(r.rid) + '\')">⬇ Save / Share PDF</button>' : '') + '</div></div>').join('');
+}
+// the PDF itself onto the phone: save it, or share it (WhatsApp, email …)
+const PDFC = {};
+async function pdfGet(rid){
+  let f = PDFC[rid];
+  if (!f) {
+    show('pgM'); pg('Getting the PDF…', 0.4);
+    try { const r = await api('getPdf', [PW, rid]); const b = await (await fetch('data:application/pdf;base64,' + r.b64)).blob(); f = PDFC[rid] = new File([b], r.name, { type: 'application/pdf' }); }
+    catch (e) { hide('pgM'); return toast(e.message); }
+    hide('pgM');
+  }
+  const canShare = navigator.canShare && navigator.canShare({ files: [f] });
+  const a = await confirmBox('PDF ready', esc(f.name) + ' (' + Math.max(1, Math.round(f.size / 1048576)) + ' MB)', [['Close','grey',0]].concat(canShare ? [['📤 Share','green','share']] : []).concat([['⬇ Save to phone','pri','save']]));
+  if (a === 'share') { try { await navigator.share({ files: [f], title: f.name }); } catch (e) { if (e.name !== 'AbortError') toast('Could not share – use Save to phone'); } }
+  else if (a === 'save') { const u = URL.createObjectURL(f), l = document.createElement('a'); l.href = u; l.download = f.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+}
+function obShow(){ obDraw(); show('obM'); }
+async function obRetry(id){ const q = OB.find(x => x.qid === id); if (!q) return; q.status = 'waiting'; q.err = ''; await obPut(q); obRefresh(); sendQ(); }
+// a report that cannot be sent goes back into the form so it can be fixed
+async function obBack(id){
+  const q = OB.find(x => x.qid === id); if (!q) return;
+  const t = q.tpl === SAMPLE.id ? SAMPLE : TPLS.find(x => x.id === q.tpl); if (!t) return toast('Template not found');
+  if (await dbGet(q.tpl) && !await confirmBox('Replace current form?', 'The ' + esc(q.tname) + ' form already has an unfinished report. It will be replaced.', [['Cancel','grey',0],['Replace','red',1]])) return;
+  await dbPut(q.tpl, q.d); await obDel(q.qid); hide('obM'); obRefresh();
+  D = null; T = null; await openT(t);
+}
+function sendQ(){
+  if (SENDQ || !PW) return SENDQ;
+  SENDQ = (async () => {
+    for (;;) {
+      await obRefresh();
+      const q = OB.find(x => x.status !== 'error'); if (!q) return;
+      try {
+        q.status = 'sending'; q.step = 'uploading photos…'; await obPut(q); obRefresh();
+        for (const f of qFiles(q).filter(x => !x.e.id)) {
+          await retry(() => upOne(f, q.d.rid)); await obPut(q); obRefresh();
+        }
+        q.step = 'making the PDF…'; await obPut(q); obRefresh();
+        const out = {}, dd = q.d.date.split('-');
+        q.pos.forEach(p => { const a = q.d.items[p]; out[p] = { value: a.value, photos: a.photos.map(e => e.id), video: a.video ? a.video.id : '' }; });
+        const r = await retry(() => api('finishReport', [PW, q.d.rid, { ref: q.d.ref, date: dd[2] + '-' + dd[1] + '-' + dd[0], notes: q.d.notes, items: out,
+                                                                      edit: !!q.d.edit, oref: q.d.edit ? q.d.edit.ref : '',
+                                                                      rows: q.d.rows || null, cover: q.d.cover || null, drawings: (q.d.drw || []).map(e => e.id).filter(Boolean) }]), 1);
+        await obDel(q.qid);
+        DONE = DONE.filter(x => x.pdf !== r.pdf);   // same report sent again → one entry
+        DONE.push({ name: q.label + ' ' + q.d.ref, tname: q.tname, at: stampText(), result: (q.d.edit ? 'Updated (Rev ' + (q.d.edit.rev + 1) + ') – ' : '') + r.result, ng: r.ng, pdf: r.pdf, rid: q.d.rid });
+        DONE = DONE.slice(-30); try { localStorage.setItem('qcDone_t', JSON.stringify(DONE)); } catch (e) {}
+        toast('✓ ' + q.label + ' ' + q.d.ref + ' submitted – ' + r.result, !r.ng);
+      } catch (e) {
+        const net = /internet|reachable|fetch|network/i.test(e.message);
+        if (!net) logErr('send ' + q.label + ' ' + q.d.ref, e);
+        q.status = net ? 'waiting' : 'error'; q.err = e.message; q.step = ''; await obPut(q); obRefresh();
+        if (net) { clearTimeout(sqT); sqT = setTimeout(sendQ, 20000); return; }   // offline: try again in 20 s
+      }
+    }
+  })().finally(() => { SENDQ = null; obRefresh(); });
+  return SENDQ;
+}
+window.addEventListener('online', () => sendQ());
+function showDone(r){
+  $('form').classList.add('hidden'); $('bar').classList.add('hidden'); $('done').classList.remove('hidden'); $('backB').classList.add('hidden');
+  $('dRes').textContent = r.result; $('dRes').style.color = r.ng ? '#C62828' : '#2E7D32';
+  $('dPdf').onclick = () => window.open(r.pdf, '_blank'); $('dFol').onclick = () => window.open(r.folder, '_blank');
+  window.scrollTo(0,0);
+}
+
+</script>
+</body>
+</html>
