@@ -132,7 +132,13 @@
   </div>
 
   <div id="home" class="hidden">
-    <div class="hint">Choose the inspection:</div>
+    <div class="card" id="ordC">
+      <label class="hint" style="margin:0 0 6px;display:block">Order (IN WAITING / IN PRODUCTION):</label>
+      <select id="ordSel" style="width:100%" onchange="pickOrder(this.value)"></select>
+      <div id="ordInfo" class="hint" style="white-space:pre-line;margin-top:8px"></div>
+    </div>
+    <div id="ordParts"></div>
+    <div class="hint" id="othH" style="margin-top:14px">Other inspections:</div>
     <div id="tplList"></div>
   </div>
 
@@ -156,6 +162,8 @@
       <div class="btns"><button class="green" onclick="drwPick(true)">📷 Camera</button><button onclick="drwPick(false)">🖼 Gallery</button></div>
     </div>
     <div class="card hidden" id="drwC"><div class="hint" style="margin:0 0 6px">DRAWING – tap to enlarge</div><img id="drwImg" alt="Drawing" style="display:block;width:100%;max-height:340px;object-fit:contain;cursor:zoom-in" onclick="show('drM')"></div>
+    <div class="card hidden" id="drwAddC"><div class="hint" id="drwAddH" style="margin:0 0 6px">No drawing for this part yet</div>
+      <div class="btns" style="margin-top:0"><button class="green" onclick="setDrwPick(true)">📷 Drawing from camera</button><button onclick="setDrwPick(false)">🖼 Drawing from gallery</button></div></div>
     <div class="th"><div>POS.</div><div>DESCRIPTION</div><div>NOMINAL / DETECTED</div><div>PHOTO</div></div>
     <div id="rows"></div>
     <button class="grey" style="margin-top:8px" onclick="rowAdd('')">＋ Add row at the end</button>
@@ -185,6 +193,21 @@
 <input id="vidIn" type="file" accept="video/*" class="hidden">
 <input id="drwCam" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="drwGal" type="file" accept="image/*" multiple class="hidden">
+<input id="setCam" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="setGal" type="file" accept="image/*" class="hidden">
+
+<!-- first time an order is picked: set it up -->
+<div class="modal" id="suM"><div class="box" style="max-width:560px">
+  <h3 style="margin:0 0 4px">Set up order <span id="suNo"></span></h3>
+  <div class="hint" id="suInfo" style="white-space:pre-line"></div>
+  <label class="hint" style="display:block;margin-top:8px">Customer<input id="suCust" maxlength="100" style="width:100%"></label>
+  <label class="hint" style="display:block;margin-top:8px">Each report is for one<input id="suRef" maxlength="30" value="Cage No." style="width:100%"></label>
+  <div class="hint" style="margin-top:10px">How many parts does the cage have?</div>
+  <div class="okng" id="suN" style="display:flex;gap:8px"><button onclick="suParts(1)">1</button><button onclick="suParts(2)">2</button><button onclick="suParts(3)">3</button></div>
+  <div id="suP"></div>
+  <div class="hint" style="margin-top:8px">A project sheet with one inspection tab per part is made and linked in Order Status. Haroon gets an email to add the drawing and check the rows.</div>
+  <div class="btns"><button class="grey" onclick="hide('suM')">Cancel</button><button class="green" id="suGo" onclick="suCreate()">Create</button></div>
+</div></div>
 
 <!-- photo source: camera or gallery -->
 <div class="modal" id="srcM" onclick="if(event.target===this)hide('srcM')"><div class="box" style="max-width:360px">
@@ -318,14 +341,30 @@ function logout(){ try { localStorage.removeItem('qcS'); } catch(e){} location.r
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 (function(){ let s = null; try { s = localStorage.getItem('qcS'); } catch(e){} if (s) { PW = s; doLogin(true); } })();
 
+let ORDERS = [], ORD = '';
 function loadTpls(){
-  return api('getTemplates', [PW]).then(t => { TPLS = t; renderHome(); });
+  return Promise.all([api('getTemplates', [PW]), api('getOrders', [PW]).catch(e => { toast('Orders: ' + e.message); return []; })])
+    .then(([t, o]) => { TPLS = t; ORDERS = o; renderHome(); });
 }
+function tplBtn(t, drafts){
+  const i = TPLS.findIndex(x => x.id === t.id);
+  return '<button class="tpl" onclick="openTpl(' + i + ')">' + esc(t.name) + '<small>' + t.items.length + ' items' + (drafts.indexOf(t.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>';
+}
+function pickOrder(no){ ORD = no; try { localStorage.setItem('qcOrd', no); } catch(e){} renderHome(); }
 async function renderHome(){
   const drafts = await dbKeys();
-  $('tplList').innerHTML = TPLS.length ? TPLS.map((t,i) => '<button class="tpl" onclick="openTpl(' + i + ')">' + esc(t.name) +
-    '<small>' + t.items.length + ' items' + (drafts.indexOf(t.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>').join('')
-    : '<div class="card">No active inspections. Add one in the TEMPLATES tab of the WORKMEC QC sheet.</div>';
+  if (!ORD) { try { ORD = localStorage.getItem('qcOrd') || ''; } catch(e){} }
+  if (ORD && !ORDERS.some(o => o.no === ORD)) ORD = '';
+  $('ordSel').innerHTML = '<option value="">– choose the order –</option>' + ORDERS.map(o => '<option value="' + esc(o.no) + '"' + (o.no === ORD ? ' selected' : '') + '>' +
+    esc(o.no + ' · ' + o.customer + ' · ' + o.status + (o.parts.length ? '' : ' · not set up')) + '</option>').join('');
+  const o = ORDERS.find(x => x.no === ORD);
+  $('ordInfo').textContent = o ? (o.desc.length > 260 ? o.desc.slice(0, 260) + '…' : o.desc) + (o.qty ? '\nQty: ' + o.qty : '') : '';
+  $('ordParts').innerHTML = !o ? '' : o.parts.length ? o.parts.map(p => tplBtn(TPLS.find(t => t.id === p.id) || p, drafts)).join('')
+    : '<div class="card" style="text-align:center"><div style="margin-bottom:10px">Order <b>' + esc(o.no) + '</b> is not set up for inspection yet.</div><button class="green" onclick="suOpen()">⚙ Set up this order</button></div>';
+  const open = {}; ORDERS.forEach(x => open[x.no] = 1);
+  const other = TPLS.filter(t => !t.order);
+  $('othH').classList.toggle('hidden', !other.length);
+  $('tplList').innerHTML = other.map(t => tplBtn(t, drafts)).join('');
   $('tplList').innerHTML += '<button class="tpl" onclick="openSample()">＋ Sample inspection (no order)' +
     '<small>Type the first page, rows and photos yourself' + (drafts.indexOf(SAMPLE.id) >= 0 ? ' · <b>draft saved</b>' : '') + '</small></button>';
   goHome(true);
@@ -480,8 +519,9 @@ async function rowDel(key){
 }
 const DRW = {};
 function loadDrawing(){
-  const id = T.id; $('drwC').classList.add('hidden'); if (T.sample) return;
-  const showIt = d => { if (!T || T.id !== id || !d) return; $('drwImg').src = d; $('drBig').src = d; $('drwC').classList.remove('hidden'); };
+  const id = T.id; $('drwC').classList.add('hidden'); $('drwAddC').classList.add('hidden'); if (T.sample) return;
+  if (T.order) { $('drwAddC').classList.remove('hidden'); $('drwAddH').textContent = 'No drawing for this part yet'; }
+  const showIt = d => { if (!T || T.id !== id || !d) return; $('drwImg').src = d; $('drBig').src = d; $('drwC').classList.remove('hidden'); $('drwAddH').textContent = 'Replace the drawing'; };
   if (DRW[id] !== undefined) return showIt(DRW[id]);
   api('getDrawing', [PW, id]).then(r => { DRW[id] = r ? 'data:' + r.mime + ';base64,' + r.b64 : null; showIt(DRW[id]); }).catch(() => {});
 }
@@ -508,6 +548,63 @@ function drwView(i){
     const n = { b: b, id: null }; gone(e); D.drw[i] = n; $('pvImg').src = url(b); drawDrw(); dirty(); pump(); drwView(i); };
 }
 $('drwCam').onchange = e => drwAdd(e.target.files);
+/* ---- order parts: add / replace the drawing (saved in the template, shown here and printed in the PDF) ---- */
+let SET_TO = null;   // null = drawing of the open part; number = part i in the setup screen
+function setDrwPick(cam){ SET_TO = null; const i = $(cam ? 'setCam' : 'setGal'); i.value = ''; i.click(); }
+async function setDrwFile(fl){
+  const f = fl && fl[0]; if (!f) return;
+  let b; PROC++; try { b = await shrink(f, 0, '', true); } catch (e) { return toast('Could not read picture: ' + e.message); } finally { PROC--; }
+  if (SET_TO !== null) { SU.parts[SET_TO].drw = b; return suDraw(); }
+  if (!T || !T.order) return;
+  const id = T.id; toast('Saving drawing…', true);
+  try { await api('setDrawing', [PW, id, b.type || 'image/jpeg', await b64(b)]); delete DRW[id]; if (T && T.id === id) loadDrawing(); toast('Drawing saved', true); }
+  catch (e) { toast(e.message); }
+}
+$('setCam').onchange = e => setDrwFile(e.target.files);
+$('setGal').onchange = e => setDrwFile(e.target.files);
+
+/* ---- set up an order the first time it is picked ---- */
+const PART_NAMES = { 1: ['Cage'], 2: ['Top Part', 'Bottom Part'], 3: ['Top Part', 'Middle Part', 'Bottom Part'] };
+let SU = null;
+function suOpen(){
+  const o = ORDERS.find(x => x.no === ORD); if (!o) return;
+  SU = { no: o.no, parts: [] };
+  $('suNo').textContent = o.no; $('suInfo').textContent = o.status + (o.qty ? ' · Qty ' + o.qty : '') + '\n' + (o.desc.length > 300 ? o.desc.slice(0, 300) + '…' : o.desc);
+  $('suCust').value = o.customer; $('suRef').value = 'Cage No.'; $('suP').innerHTML = '';
+  [...$('suN').children].forEach(b => b.classList.remove('on', 'ok')); $('suGo').disabled = true;
+  show('suM');
+}
+function suParts(n){
+  const old = SU.parts; SU.parts = PART_NAMES[n].map((nm, i) => old[i] && old.length === n ? old[i] : { name: nm, start: 'STD', drw: null });
+  [...$('suN').children].forEach((b, i) => { b.classList.toggle('on', i === n - 1); b.classList.toggle('ok', i === n - 1); });
+  $('suGo').disabled = false; suDraw();
+}
+function suDraw(){
+  const opts = '<option value="STD">Standard cage list</option><option value="BLANK">Empty (add rows in the inspection)</option>' +
+    TPLS.map(t => '<option value="' + esc(t.id) + '">Copy rows of: ' + esc(t.name) + '</option>').join('');
+  $('suP').innerHTML = SU.parts.map((p, i) => '<div class="card" style="margin-top:10px">' +
+    '<label class="hint" style="display:block">Part ' + (i + 1) + ' name<input value="' + esc(p.name) + '" maxlength="40" style="width:100%" oninput="SU.parts[' + i + '].name=this.value"></label>' +
+    '<label class="hint" style="display:block;margin-top:6px">Starting rows<select style="width:100%" onchange="SU.parts[' + i + '].start=this.value">' + opts.replace('value="' + esc(p.start) + '"', 'value="' + esc(p.start) + '" selected') + '</select></label>' +
+    '<div class="hint" style="margin-top:6px">Drawing (optional – Haroon can add it later)</div>' +
+    (p.drw ? '<img src="' + url(p.drw) + '" style="max-width:100%;max-height:140px;display:block;margin:4px 0;border-radius:6px">' : '') +
+    '<div class="btns" style="margin-top:4px"><button class="green" onclick="SET_TO=' + i + ';$(\'setCam\').value=\'\';$(\'setCam\').click()">📷 Camera</button>' +
+    '<button onclick="SET_TO=' + i + ';$(\'setGal\').value=\'\';$(\'setGal\').click()">🖼 Gallery</button>' +
+    (p.drw ? '<button class="grey" onclick="SU.parts[' + i + '].drw=null;suDraw()">Remove</button>' : '') + '</div></div>').join('');
+}
+async function suCreate(){
+  if (!SU || !SU.parts.length) return toast('Choose 1, 2 or 3 parts');
+  const names = SU.parts.map(p => p.name.trim());
+  if (names.some(n => !n)) return toast('Give every part a name');
+  const ok = await confirmBox('Create inspection tabs?', 'Order <b>' + esc(SU.no) + '</b> – ' + names.map(esc).join(', ') + '.<br>A project sheet is made and linked in Order Status. This cannot be undone from the app.', [['Cancel','grey',0],['Create','green',1]]);
+  if (!ok) return;
+  const b = $('suGo'); b.disabled = true; b.textContent = 'Creating…';
+  try {
+    const parts = [];
+    for (const p of SU.parts) parts.push({ name: p.name.trim(), start: p.start, drawing: p.drw ? { mime: p.drw.type || 'image/jpeg', b64: await b64(p.drw) } : null });
+    await api('setupOrder', [PW, { order: SU.no, customer: $('suCust').value.trim(), refLabel: $('suRef').value.trim() || 'Cage No.', parts: parts }]);
+    hide('suM'); toast('Order ' + SU.no + ' is ready', true); await loadTpls();
+  } catch (e) { toast(e.message); } finally { b.disabled = false; b.textContent = 'Create'; }
+}
 $('drwGal').onchange = e => drwAdd(e.target.files);
 function setV(pos, v){ D.items[pos].value = v; D.items[pos].ai = false; paintRes(pos); dirty(); }
 function setOk(pos, v){ D.items[pos].value = D.items[pos].value === v ? '' : v; paintRes(pos); dirty(); }
